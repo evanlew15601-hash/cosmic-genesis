@@ -1,0 +1,271 @@
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { StarSystem, Faction, getStarColor, getStarGlow } from '../game/galaxy';
+
+interface StarMapProps {
+  stars: StarSystem[];
+  factions: Faction[];
+  playerStarId: string;
+  selectedStarId: string | null;
+  onSelectStar: (id: string | null) => void;
+  onTravel: (id: string) => void;
+}
+
+export default function StarMap({ stars, factions, playerStarId, selectedStarId, onSelectStar, onTravel }: StarMapProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [camera, setCamera] = useState({ x: 500, y: 500, zoom: 0.6 });
+  const [dragging, setDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [hovered, setHovered] = useState<string | null>(null);
+  const animRef = useRef(0);
+  const timeRef = useRef(0);
+
+  const playerStar = stars.find(s => s.id === playerStarId)!;
+
+  // Center on player star initially
+  useEffect(() => {
+    if (playerStar) {
+      setCamera(c => ({ ...c, x: playerStar.x, y: playerStar.y }));
+    }
+  }, []);
+
+  const worldToScreen = useCallback((wx: number, wy: number, canvas: HTMLCanvasElement) => {
+    const cx = canvas.offsetWidth / 2;
+    const cy = canvas.offsetHeight / 2;
+    return {
+      sx: cx + (wx - camera.x) * camera.zoom,
+      sy: cy + (wy - camera.y) * camera.zoom,
+    };
+  }, [camera]);
+
+  const screenToWorld = useCallback((sx: number, sy: number, canvas: HTMLCanvasElement) => {
+    const cx = canvas.offsetWidth / 2;
+    const cy = canvas.offsetHeight / 2;
+    return {
+      wx: (sx - cx) / camera.zoom + camera.x,
+      wy: (sy - cy) / camera.zoom + camera.y,
+    };
+  }, [camera]);
+
+  // Render loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d')!;
+
+    const resize = () => {
+      canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+      canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const draw = (timestamp: number) => {
+      timeRef.current = timestamp;
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      const dpr = window.devicePixelRatio;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // Background
+      ctx.fillStyle = 'hsl(230, 25%, 3%)';
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid (subtle)
+      ctx.strokeStyle = 'rgba(100,140,180,0.04)';
+      ctx.lineWidth = 0.5;
+      const gridSize = 50 * camera.zoom;
+      const offsetX = (w / 2 - camera.x * camera.zoom) % gridSize;
+      const offsetY = (h / 2 - camera.y * camera.zoom) % gridSize;
+      for (let x = offsetX; x < w; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = offsetY; y < h; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Connections
+      ctx.lineWidth = 0.5;
+      for (const star of stars) {
+        const { sx, sy } = worldToScreen(star.x, star.y, canvas);
+        for (const connId of star.connections) {
+          const conn = stars.find(s => s.id === connId)!;
+          const { sx: cx2, sy: cy2 } = worldToScreen(conn.x, conn.y, canvas);
+          const isReachable = star.id === playerStarId || conn.id === playerStarId;
+          ctx.strokeStyle = isReachable ? 'rgba(0,200,200,0.15)' : 'rgba(100,120,150,0.06)';
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx2, cy2); ctx.stroke();
+        }
+      }
+
+      // Faction territories (subtle voronoi-like glow)
+      for (const star of stars) {
+        if (!star.factionId) continue;
+        const faction = factions.find(f => f.id === star.factionId);
+        if (!faction) continue;
+        const { sx, sy } = worldToScreen(star.x, star.y, canvas);
+        const r = 30 * camera.zoom;
+        const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+        grad.addColorStop(0, `hsla(${faction.color}, 0.08)`);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+      }
+
+      // Stars
+      for (const star of stars) {
+        const { sx, sy } = worldToScreen(star.x, star.y, canvas);
+        if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+
+        const r = star.radius * camera.zoom;
+        const isSelected = star.id === selectedStarId;
+        const isHovered = star.id === hovered;
+        const isPlayer = star.id === playerStarId;
+        const isExplored = star.explored;
+
+        // Glow
+        const glowR = r * (isSelected ? 8 : isHovered ? 6 : 3);
+        const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
+        glowGrad.addColorStop(0, getStarGlow(star.starClass));
+        glowGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Star body
+        const displayR = isSelected ? r * 1.5 : isHovered ? r * 1.3 : r;
+        ctx.beginPath();
+        ctx.arc(sx, sy, displayR, 0, Math.PI * 2);
+        ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(100,100,100,0.5)';
+        ctx.fill();
+
+        // Player indicator
+        if (isPlayer) {
+          const pulse = 1 + 0.3 * Math.sin(timestamp * 0.003);
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 4 * pulse, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(0,220,220,0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 2, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(0,220,220,0.8)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // Anomaly marker
+        if (star.anomaly && star.explored) {
+          ctx.fillStyle = 'rgba(255,200,0,0.8)';
+          ctx.font = `${10 * camera.zoom}px Orbitron`;
+          ctx.fillText('⚠', sx + r * 2, sy - r * 2);
+        }
+
+        // Name label (if zoomed in or selected/hovered)
+        if (camera.zoom > 0.8 || isSelected || isHovered) {
+          ctx.font = `${Math.max(8, 10 * camera.zoom)}px 'Share Tech Mono'`;
+          ctx.fillStyle = isSelected ? 'rgba(0,220,220,0.9)' : 'rgba(180,200,220,0.5)';
+          ctx.textAlign = 'center';
+          ctx.fillText(star.name, sx, sy + displayR + 12 * camera.zoom);
+        }
+      }
+
+      animRef.current = requestAnimationFrame(draw);
+    };
+
+    animRef.current = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(animRef.current);
+      window.removeEventListener('resize', resize);
+    };
+  }, [stars, factions, camera, selectedStarId, hovered, playerStarId, worldToScreen]);
+
+  // Mouse interactions
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setDragging(true);
+    setDragStart({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const canvas = canvasRef.current!;
+    if (dragging) {
+      const dx = (e.clientX - dragStart.x) / camera.zoom;
+      const dy = (e.clientY - dragStart.y) / camera.zoom;
+      setCamera(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
+      setDragStart({ x: e.clientX, y: e.clientY });
+      return;
+    }
+
+    // Hit test
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const { wx, wy } = screenToWorld(mx, my, canvas);
+
+    let closestId: string | null = null;
+    let closestDist = 15 / camera.zoom;
+    for (const star of stars) {
+      const d = Math.hypot(star.x - wx, star.y - wy);
+      if (d < closestDist) {
+        closestDist = d;
+        closestId = star.id;
+      }
+    }
+    setHovered(closestId);
+    canvas.style.cursor = closestId ? 'pointer' : 'grab';
+  };
+
+  const handleMouseUp = (e: React.MouseEvent) => {
+    if (dragging) {
+      const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+      if (moved < 5 && hovered) {
+        onSelectStar(hovered);
+      } else if (moved < 5) {
+        onSelectStar(null);
+      }
+    }
+    setDragging(false);
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    setCamera(c => ({ ...c, zoom: Math.max(0.2, Math.min(3, c.zoom * factor)) }));
+  };
+
+  // Touch support
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      setDragging(true);
+      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (dragging && e.touches.length === 1) {
+      const dx = (e.touches[0].clientX - dragStart.x) / camera.zoom;
+      const dy = (e.touches[0].clientY - dragStart.y) / camera.zoom;
+      setCamera(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
+      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+    }
+  };
+
+  const handleTouchEnd = () => setDragging(false);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="w-full h-full"
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={() => { setDragging(false); setHovered(null); }}
+      onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      style={{ touchAction: 'none' }}
+    />
+  );
+}
