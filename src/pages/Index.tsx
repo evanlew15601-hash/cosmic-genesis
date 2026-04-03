@@ -2,9 +2,10 @@ import { useGameState } from '../game/state';
 import TitleScreen from '../components/TitleScreen';
 import StarMap from '../components/StarMap';
 import GameHUD from '../components/GameHUD';
+import EncounterOverlay from '../components/EncounterOverlay';
 
 export default function Index() {
-  const { state, setPhase, selectStar, travelTo, newGame } = useGameState();
+  const { state, setPhase, selectStar, plotCourse, cancelAutopilot, resolveEncounterChoice, newGame } = useGameState();
 
   if (state.phase === 'title') {
     return (
@@ -17,28 +18,37 @@ export default function Index() {
     );
   }
 
-  const playerStar = state.stars.find(s => s.id === state.player.currentStarId)!;
   const selectedStar = state.selectedStarId ? state.stars.find(s => s.id === state.selectedStarId) ?? null : null;
+  const nearestStar = state.nearestStarId ? state.stars.find(s => s.id === state.nearestStarId) ?? null : null;
 
   return (
     <div className="w-full h-screen bg-background relative overflow-hidden">
       <StarMap
         stars={state.stars}
         factions={state.factions}
-        playerStarId={state.player.currentStarId}
+        ship={state.ship}
         selectedStarId={state.selectedStarId}
         onSelectStar={selectStar}
-        onTravel={travelTo}
+        onPlotCourse={plotCourse}
       />
       <GameHUD
         player={state.player}
+        ship={state.ship}
         selectedStar={selectedStar}
-        playerStar={playerStar}
+        nearestStar={nearestStar}
         factions={state.factions}
         log={state.log}
-        onTravel={travelTo}
+        onPlotCourse={plotCourse}
+        onCancelAutopilot={cancelAutopilot}
         onDeselect={() => selectStar(null)}
       />
+      {state.phase === 'encounter' && state.encounter && (
+        <EncounterOverlay
+          encounter={state.encounter}
+          factions={state.factions}
+          onChoice={resolveEncounterChoice}
+        />
+      )}
     </div>
   );
 }
