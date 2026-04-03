@@ -1,32 +1,35 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { StarSystem, Faction, getStarColor, getStarGlow } from '../game/galaxy';
+import { ShipPhysics } from '../game/travel';
 
 interface StarMapProps {
   stars: StarSystem[];
   factions: Faction[];
-  playerStarId: string;
+  ship: ShipPhysics;
   selectedStarId: string | null;
   onSelectStar: (id: string | null) => void;
-  onTravel: (id: string) => void;
+  onPlotCourse: (id: string) => void;
 }
 
-export default function StarMap({ stars, factions, playerStarId, selectedStarId, onSelectStar, onTravel }: StarMapProps) {
+export default function StarMap({ stars, factions, ship, selectedStarId, onSelectStar, onPlotCourse }: StarMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [camera, setCamera] = useState({ x: 500, y: 500, zoom: 0.6 });
+  const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 1.2 });
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hovered, setHovered] = useState<string | null>(null);
+  const [followShip, setFollowShip] = useState(true);
   const animRef = useRef(0);
-  const timeRef = useRef(0);
 
-  const playerStar = stars.find(s => s.id === playerStarId)!;
-
-  // Center on player star initially
+  // Follow ship when in follow mode
   useEffect(() => {
-    if (playerStar) {
-      setCamera(c => ({ ...c, x: playerStar.x, y: playerStar.y }));
+    if (followShip) {
+      setCamera(c => ({
+        ...c,
+        x: c.x + (ship.x - c.x) * 0.1,
+        y: c.y + (ship.y - c.y) * 0.1,
+      }));
     }
-  }, []);
+  }, [ship.x, ship.y, followShip]);
 
   const worldToScreen = useCallback((wx: number, wy: number, canvas: HTMLCanvasElement) => {
     const cx = canvas.offsetWidth / 2;
@@ -60,7 +63,6 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
     window.addEventListener('resize', resize);
 
     const draw = (timestamp: number) => {
-      timeRef.current = timestamp;
       const w = canvas.offsetWidth;
       const h = canvas.offsetHeight;
       const dpr = window.devicePixelRatio;
@@ -71,7 +73,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
       ctx.fillStyle = 'hsl(230, 25%, 3%)';
       ctx.fillRect(0, 0, w, h);
 
-      // Grid (subtle)
+      // Grid
       ctx.strokeStyle = 'rgba(100,140,180,0.04)';
       ctx.lineWidth = 0.5;
       const gridSize = 50 * camera.zoom;
@@ -91,13 +93,12 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
         for (const connId of star.connections) {
           const conn = stars.find(s => s.id === connId)!;
           const { sx: cx2, sy: cy2 } = worldToScreen(conn.x, conn.y, canvas);
-          const isReachable = star.id === playerStarId || conn.id === playerStarId;
-          ctx.strokeStyle = isReachable ? 'rgba(0,200,200,0.15)' : 'rgba(100,120,150,0.06)';
+          ctx.strokeStyle = 'rgba(100,120,150,0.06)';
           ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx2, cy2); ctx.stroke();
         }
       }
 
-      // Faction territories (subtle voronoi-like glow)
+      // Faction territories
       for (const star of stars) {
         if (!star.factionId) continue;
         const faction = factions.find(f => f.id === star.factionId);
@@ -119,7 +120,6 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
         const r = star.radius * camera.zoom;
         const isSelected = star.id === selectedStarId;
         const isHovered = star.id === hovered;
-        const isPlayer = star.id === playerStarId;
         const isExplored = star.explored;
 
         // Glow
@@ -139,22 +139,6 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
         ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(100,100,100,0.5)';
         ctx.fill();
 
-        // Player indicator
-        if (isPlayer) {
-          const pulse = 1 + 0.3 * Math.sin(timestamp * 0.003);
-          ctx.beginPath();
-          ctx.arc(sx, sy, r * 4 * pulse, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0,220,220,0.5)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(sx, sy, r * 2, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(0,220,220,0.8)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-
         // Anomaly marker
         if (star.anomaly && star.explored) {
           ctx.fillStyle = 'rgba(255,200,0,0.8)';
@@ -162,7 +146,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
           ctx.fillText('⚠', sx + r * 2, sy - r * 2);
         }
 
-        // Name label (if zoomed in or selected/hovered)
+        // Name label
         if (camera.zoom > 0.8 || isSelected || isHovered) {
           ctx.font = `${Math.max(8, 10 * camera.zoom)}px 'Share Tech Mono'`;
           ctx.fillStyle = isSelected ? 'rgba(0,220,220,0.9)' : 'rgba(180,200,220,0.5)';
@@ -170,6 +154,76 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
           ctx.fillText(star.name, sx, sy + displayR + 12 * camera.zoom);
         }
       }
+
+      // Course line
+      if (ship.courseTarget) {
+        const { sx: sx1, sy: sy1 } = worldToScreen(ship.x, ship.y, canvas);
+        const { sx: sx2, sy: sy2 } = worldToScreen(ship.courseTarget.x, ship.courseTarget.y, canvas);
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(0,220,220,0.3)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx1, sy1);
+        ctx.lineTo(sx2, sy2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Player ship — drawn as a directional triangle
+      const { sx: psx, sy: psy } = worldToScreen(ship.x, ship.y, canvas);
+      const shipSize = 6 * camera.zoom;
+      const heading = ship.heading;
+
+      // Thrust trail
+      if (ship.thrusting) {
+        const trailLen = 12 * camera.zoom;
+        const trailX = psx - Math.cos(heading) * trailLen;
+        const trailY = psy - Math.sin(heading) * trailLen;
+        const trailGrad = ctx.createLinearGradient(psx, psy, trailX, trailY);
+        trailGrad.addColorStop(0, 'rgba(0,200,255,0.6)');
+        trailGrad.addColorStop(0.5, 'rgba(0,150,255,0.2)');
+        trailGrad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 2 * camera.zoom;
+        ctx.beginPath();
+        ctx.moveTo(psx, psy);
+        ctx.lineTo(trailX, trailY);
+        ctx.stroke();
+
+        // Engine glow
+        const glowGrad = ctx.createRadialGradient(psx, psy, 0, psx, psy, 8 * camera.zoom);
+        glowGrad.addColorStop(0, 'rgba(0,200,255,0.3)');
+        glowGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(psx, psy, 8 * camera.zoom, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ship body (triangle pointing in heading direction)
+      ctx.save();
+      ctx.translate(psx, psy);
+      ctx.rotate(heading);
+      ctx.beginPath();
+      ctx.moveTo(shipSize, 0);
+      ctx.lineTo(-shipSize * 0.6, -shipSize * 0.5);
+      ctx.lineTo(-shipSize * 0.4, 0);
+      ctx.lineTo(-shipSize * 0.6, shipSize * 0.5);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0,220,220,0.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,255,255,0.6)';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Ship radar pulse
+      const pulse = 1 + 0.3 * Math.sin(timestamp * 0.003);
+      ctx.beginPath();
+      ctx.arc(psx, psy, shipSize * 3 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,220,220,0.2)';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
 
       animRef.current = requestAnimationFrame(draw);
     };
@@ -179,7 +233,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
       cancelAnimationFrame(animRef.current);
       window.removeEventListener('resize', resize);
     };
-  }, [stars, factions, camera, selectedStarId, hovered, playerStarId, worldToScreen]);
+  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen]);
 
   // Mouse interactions
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -190,6 +244,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
   const handleMouseMove = (e: React.MouseEvent) => {
     const canvas = canvasRef.current!;
     if (dragging) {
+      setFollowShip(false);
       const dx = (e.clientX - dragStart.x) / camera.zoom;
       const dy = (e.clientY - dragStart.y) / camera.zoom;
       setCamera(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
@@ -197,7 +252,6 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
       return;
     }
 
-    // Hit test
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
@@ -223,15 +277,24 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
         onSelectStar(hovered);
       } else if (moved < 5) {
         onSelectStar(null);
+        setFollowShip(true);
       }
     }
     setDragging(false);
   };
 
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    // Double-click a star to immediately plot course
+    if (hovered) {
+      onPlotCourse(hovered);
+      setFollowShip(true);
+    }
+  };
+
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const factor = e.deltaY > 0 ? 0.9 : 1.1;
-    setCamera(c => ({ ...c, zoom: Math.max(0.2, Math.min(3, c.zoom * factor)) }));
+    setCamera(c => ({ ...c, zoom: Math.max(0.3, Math.min(4, c.zoom * factor)) }));
   };
 
   // Touch support
@@ -244,6 +307,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
 
   const handleTouchMove = (e: React.TouchEvent) => {
     if (dragging && e.touches.length === 1) {
+      setFollowShip(false);
       const dx = (e.touches[0].clientX - dragStart.x) / camera.zoom;
       const dy = (e.touches[0].clientY - dragStart.y) / camera.zoom;
       setCamera(c => ({ ...c, x: c.x - dx, y: c.y - dy }));
@@ -260,6 +324,7 @@ export default function StarMap({ stars, factions, playerStarId, selectedStarId,
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
+      onDoubleClick={handleDoubleClick}
       onMouseLeave={() => { setDragging(false); setHovered(null); }}
       onWheel={handleWheel}
       onTouchStart={handleTouchStart}
