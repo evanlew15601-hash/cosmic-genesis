@@ -1,12 +1,15 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { StarSystem, Faction, getStarColor, getStarGlow } from '../game/galaxy';
-import { ShipPhysics } from '../game/travel';
+import { ShipPhysics, calcFuelCost } from '../game/travel';
+import { GameObjective } from '../game/state';
 
 interface StarMapProps {
   stars: StarSystem[];
   factions: Faction[];
   ship: ShipPhysics;
   selectedStarId: string | null;
+  objective: GameObjective;
+  playerFuel: number;
   onSelectStar: (id: string | null) => void;
   onPlotCourse: (id: string) => void;
 }
