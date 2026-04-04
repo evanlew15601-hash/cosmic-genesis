@@ -154,11 +154,18 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(100,100,100,0.5)';
         ctx.fill();
 
-        // Anomaly marker
-        if (star.anomaly && star.explored) {
-          ctx.fillStyle = 'rgba(255,200,0,0.8)';
-          ctx.font = `${10 * camera.zoom}px Orbitron`;
-          ctx.fillText('⚠', sx + r * 2, sy - r * 2);
+        // Objective target marker
+        if (star.id === objective.targetStarId && objective.revealed) {
+          const pulseSize = r * 4 + Math.sin(Date.now() * 0.005) * r * 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, pulseSize, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,200,0,0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,200,0,0.9)';
+          ctx.font = `${12 * camera.zoom}px Orbitron`;
+          ctx.textAlign = 'center';
+          ctx.fillText('◆', sx, sy - pulseSize - 4);
         }
 
         // Name label
