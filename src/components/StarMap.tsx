@@ -133,26 +133,26 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
 
-        const r = star.radius * camera.zoom;
+        const r = Math.max(2.5, star.radius * camera.zoom * 0.8);
         const isSelected = star.id === selectedStarId;
         const isHovered = star.id === hovered;
         const isExplored = star.explored;
 
-        // Glow
-        const glowR = r * (isSelected ? 8 : isHovered ? 6 : 3);
+        // Glow — bigger and brighter
+        const glowR = r * (isSelected ? 6 : isHovered ? 5 : isExplored ? 3 : 1.5);
         const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
-        glowGrad.addColorStop(0, getStarGlow(star.starClass));
+        glowGrad.addColorStop(0, isExplored ? getStarGlow(star.starClass) : 'rgba(150,150,150,0.15)');
         glowGrad.addColorStop(1, 'transparent');
         ctx.fillStyle = glowGrad;
         ctx.beginPath();
         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Star body
+        // Star body — unexplored stars still visible but dimmer
         const displayR = isSelected ? r * 1.5 : isHovered ? r * 1.3 : r;
         ctx.beginPath();
         ctx.arc(sx, sy, displayR, 0, Math.PI * 2);
-        ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(100,100,100,0.5)';
+        ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(160,170,180,0.4)';
         ctx.fill();
 
         // Objective target marker
