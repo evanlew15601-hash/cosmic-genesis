@@ -192,60 +192,60 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.setLineDash([]);
       }
 
-      // Player ship — drawn as a directional triangle
+      // Player ship — LARGE and bright, always visible
       const { sx: psx, sy: psy } = worldToScreen(ship.x, ship.y, canvas);
-      const shipSize = 6 * camera.zoom;
+      const shipSize = Math.max(10, 8 * camera.zoom);
       const heading = ship.heading;
+
+      // Ship glow (always visible even when not thrusting)
+      const shipGlow = ctx.createRadialGradient(psx, psy, 0, psx, psy, shipSize * 3);
+      shipGlow.addColorStop(0, 'rgba(0,220,255,0.3)');
+      shipGlow.addColorStop(1, 'transparent');
+      ctx.fillStyle = shipGlow;
+      ctx.beginPath();
+      ctx.arc(psx, psy, shipSize * 3, 0, Math.PI * 2);
+      ctx.fill();
 
       // Thrust trail
       if (ship.thrusting) {
-        const trailLen = 12 * camera.zoom;
+        const trailLen = shipSize * 2;
         const trailX = psx - Math.cos(heading) * trailLen;
         const trailY = psy - Math.sin(heading) * trailLen;
         const trailGrad = ctx.createLinearGradient(psx, psy, trailX, trailY);
-        trailGrad.addColorStop(0, 'rgba(0,200,255,0.6)');
-        trailGrad.addColorStop(0.5, 'rgba(0,150,255,0.2)');
+        trailGrad.addColorStop(0, 'rgba(0,200,255,0.8)');
+        trailGrad.addColorStop(0.5, 'rgba(0,150,255,0.3)');
         trailGrad.addColorStop(1, 'transparent');
         ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 2 * camera.zoom;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(psx, psy);
         ctx.lineTo(trailX, trailY);
         ctx.stroke();
-
-        // Engine glow
-        const glowGrad = ctx.createRadialGradient(psx, psy, 0, psx, psy, 8 * camera.zoom);
-        glowGrad.addColorStop(0, 'rgba(0,200,255,0.3)');
-        glowGrad.addColorStop(1, 'transparent');
-        ctx.fillStyle = glowGrad;
-        ctx.beginPath();
-        ctx.arc(psx, psy, 8 * camera.zoom, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // Ship body (triangle pointing in heading direction)
+      // Ship body (triangle)
       ctx.save();
       ctx.translate(psx, psy);
       ctx.rotate(heading);
       ctx.beginPath();
       ctx.moveTo(shipSize, 0);
       ctx.lineTo(-shipSize * 0.6, -shipSize * 0.5);
-      ctx.lineTo(-shipSize * 0.4, 0);
+      ctx.lineTo(-shipSize * 0.3, 0);
       ctx.lineTo(-shipSize * 0.6, shipSize * 0.5);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(0,220,220,0.9)';
+      ctx.fillStyle = 'rgba(0,240,255,1)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0,255,255,0.6)';
-      ctx.lineWidth = 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
 
-      // Ship radar pulse
+      // Radar pulse
       const pulse = 1 + 0.3 * Math.sin(timestamp * 0.003);
       ctx.beginPath();
-      ctx.arc(psx, psy, shipSize * 3 * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(0,220,220,0.2)';
-      ctx.lineWidth = 0.5;
+      ctx.arc(psx, psy, shipSize * 2.5 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,220,220,0.25)';
+      ctx.lineWidth = 1;
       ctx.stroke();
 
       animRef.current = requestAnimationFrame(draw);
