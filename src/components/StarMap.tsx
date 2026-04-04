@@ -110,7 +110,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         const r = 30 * camera.zoom;
         const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-        grad.addColorStop(0, `hsla(${faction.color}, 0.08)`);
+        grad.addColorStop(0, `hsla(${faction.color.replace(/ /g, ', ')}, 0.08)`);
         grad.addColorStop(1, 'transparent');
         ctx.fillStyle = grad;
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
