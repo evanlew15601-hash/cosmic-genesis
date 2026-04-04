@@ -1,5 +1,6 @@
-// Travel physics system — inspired by UQM's velocity/hyper.c patterns
-// Transformed: floating-point, functional, no global state, original naming
+// Travel physics system — adapted from UQM's velocity/hyper.c patterns
+// UQM: 1 fuel per 10 HyperSpace distance units. Autopilot from starmap.
+// Transformed: floating-point, functional, no global state
 
 import { SeededRandom } from '../engine/random';
 
@@ -9,31 +10,27 @@ export interface Velocity {
 }
 
 export interface ShipPhysics {
-  // Position in galaxy space (0-1000)
   x: number;
   y: number;
-  // Velocity components (units per second)
   vx: number;
   vy: number;
-  // Heading in radians
   heading: number;
-  // Accumulated distance for fuel drain
   distanceAccum: number;
-  // Whether currently thrusting
   thrusting: boolean;
-  // Course target (null = manual flight)
   courseTarget: { x: number; y: number } | null;
-  // Autopilot engaged
   autopilot: boolean;
+  // Docked at a star (stops movement, enables services)
+  dockedAtStarId: string | null;
 }
 
-// Physics constants — all original values, no UQM numbers
-const THRUST_POWER = 120;       // acceleration units/s²
-const MAX_SPEED = 200;          // max velocity magnitude
-const DRIFT_DECAY = 0.985;      // per-frame velocity decay when not thrusting
-const FUEL_PER_DISTANCE = 0.08; // fuel units per distance unit traveled
-const ARRIVAL_THRESHOLD = 8;    // distance to snap to star
-const COURSE_CORRECTION_RATE = 3.5; // radians/s for autopilot turning
+// Physics constants — adapted from UQM ratios
+const THRUST_POWER = 120;
+const MAX_SPEED = 200;
+const DRIFT_DECAY = 0.985;
+const FUEL_PER_DISTANCE = 0.1;    // 1 fuel per 10 distance (UQM ratio)
+const ARRIVAL_THRESHOLD = 8;
+const COURSE_CORRECTION_RATE = 3.5;
+const DOCK_THRESHOLD = 12;        // distance to auto-dock at star
 
 export function createShipPhysics(startX: number, startY: number): ShipPhysics {
   return {
@@ -46,35 +43,46 @@ export function createShipPhysics(startX: number, startY: number): ShipPhysics {
     thrusting: false,
     courseTarget: null,
     autopilot: false,
+    dockedAtStarId: null,
   };
 }
 
 /**
+ * Calculate fuel cost for a trip — shown on starmap like UQM
+ * UQM: fuel = distance / 10 (one-way)
+ */
+export function calcFuelCost(fromX: number, fromY: number, toX: number, toY: number): number {
+  return Math.ceil(Math.hypot(toX - fromX, toY - fromY) * FUEL_PER_DISTANCE);
+}
+
+/**
  * Core physics tick — adapted from UQM's MoveSIS + velocity system.
- * Key differences from UQM:
  * - Float math instead of fixed-point
- * - Functional (returns new state) instead of mutating globals
- * - Drift decay instead of pure inertial (adds game feel)
- * - Fuel consumed from accumulated distance, not per-frame constant
+ * - Functional (returns new state)
+ * - Drift decay for game feel
+ * - Fuel consumed from accumulated distance (UQM's hyper_dx/hyper_dy)
  */
 export function tickShipPhysics(
   ship: ShipPhysics,
   dt: number,
   fuel: number,
   thrustInput: boolean,
-  turnInput: number, // -1 left, 0 none, 1 right
+  turnInput: number,
 ): { ship: ShipPhysics; fuelUsed: number; arrived: boolean } {
+  // If docked, no movement
+  if (ship.dockedAtStarId) {
+    return { ship, fuelUsed: 0, arrived: false };
+  }
+
   let { x, y, vx, vy, heading, distanceAccum, courseTarget, autopilot } = ship;
 
-  // Autopilot: compute heading toward target
+  // Autopilot: compute heading toward target (UQM autopilot pattern)
   if (autopilot && courseTarget) {
     const dx = courseTarget.x - x;
     const dy = courseTarget.y - y;
     const targetAngle = Math.atan2(dy, dx);
     
-    // Smooth turn toward target — like UQM's autopilot but with turn rate
     let angleDiff = targetAngle - heading;
-    // Normalize to [-PI, PI]
     while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
     while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
     
@@ -84,23 +92,22 @@ export function tickShipPhysics(
     } else {
       heading += Math.sign(angleDiff) * maxTurn;
     }
-    thrustInput = true; // autopilot always thrusts
+    thrustInput = true;
   } else {
-    // Manual steering
     heading += turnInput * 3.0 * dt;
   }
 
-  // Normalize heading
   while (heading > Math.PI) heading -= 2 * Math.PI;
   while (heading < -Math.PI) heading += 2 * Math.PI;
 
-  // Apply thrust — adapted from UQM's velocity acceleration
+  // No fuel = no thrust (UQM: ship drifts when out of fuel)
+  if (fuel <= 0) thrustInput = false;
+
   if (thrustInput && fuel > 0) {
     vx += Math.cos(heading) * THRUST_POWER * dt;
     vy += Math.sin(heading) * THRUST_POWER * dt;
   }
 
-  // Speed cap
   const speed = Math.hypot(vx, vy);
   if (speed > MAX_SPEED) {
     const scale = MAX_SPEED / speed;
@@ -108,38 +115,36 @@ export function tickShipPhysics(
     vy *= scale;
   }
 
-  // Drift decay when not thrusting (UQM is pure inertial; we add slight decay for game feel)
   if (!thrustInput) {
     vx *= DRIFT_DECAY;
     vy *= DRIFT_DECAY;
-    // Kill tiny velocities
     if (Math.abs(vx) < 0.1 && Math.abs(vy) < 0.1) {
       vx = 0;
       vy = 0;
     }
   }
 
-  // Move position
   const prevX = x;
   const prevY = y;
   x += vx * dt;
   y += vy * dt;
 
-  // Boundary clamping — adapted from UQM's MoveSIS boundary checks
+  // Boundary clamping (UQM's MoveSIS boundary checks)
   x = Math.max(10, Math.min(990, x));
   y = Math.max(10, Math.min(990, y));
   if (x <= 10 || x >= 990) vx = 0;
   if (y <= 10 || y >= 990) vy = 0;
 
-  // Accumulate distance for fuel drain — from UQM's hyper_dx/hyper_dy pattern
+  // Accumulate distance for fuel drain (UQM: hyper_dx/hyper_dy pattern)
   const frameDist = Math.hypot(x - prevX, y - prevY);
   distanceAccum += frameDist;
 
-  // Drain fuel based on accumulated distance (UQM drains per distance thresholds)
+  // Drain fuel: 1 fuel per 10 distance units (UQM ratio)
   let fuelUsed = 0;
-  if (distanceAccum >= 1 / FUEL_PER_DISTANCE) {
-    fuelUsed = Math.floor(distanceAccum * FUEL_PER_DISTANCE);
-    distanceAccum -= fuelUsed / FUEL_PER_DISTANCE;
+  const fuelThreshold = 1 / FUEL_PER_DISTANCE; // 10 distance = 1 fuel
+  while (distanceAccum >= fuelThreshold) {
+    fuelUsed += 1;
+    distanceAccum -= fuelThreshold;
   }
 
   // Check arrival at course target
@@ -163,37 +168,31 @@ export function tickShipPhysics(
       thrusting: thrustInput,
       courseTarget,
       autopilot,
+      dockedAtStarId: null,
     },
     fuelUsed,
     arrived,
   };
 }
 
-/**
- * Set a course for autopilot — player clicks a star, ship flies there
- */
 export function setCourse(ship: ShipPhysics, targetX: number, targetY: number): ShipPhysics {
-  return {
-    ...ship,
-    courseTarget: { x: targetX, y: targetY },
-    autopilot: true,
-  };
+  return { ...ship, courseTarget: { x: targetX, y: targetY }, autopilot: true, dockedAtStarId: null };
 }
 
-/**
- * Cancel autopilot — player takes manual control
- */
 export function cancelCourse(ship: ShipPhysics): ShipPhysics {
-  return {
-    ...ship,
-    courseTarget: null,
-    autopilot: false,
-  };
+  return { ...ship, courseTarget: null, autopilot: false };
 }
 
-/**
- * Get current speed as fraction of max
- */
+export function dockAtStar(ship: ShipPhysics, starId: string): ShipPhysics {
+  return { ...ship, vx: 0, vy: 0, thrusting: false, courseTarget: null, autopilot: false, dockedAtStarId: starId };
+}
+
+export function undock(ship: ShipPhysics): ShipPhysics {
+  return { ...ship, dockedAtStarId: null };
+}
+
 export function getSpeedFraction(ship: ShipPhysics): number {
   return Math.hypot(ship.vx, ship.vy) / MAX_SPEED;
 }
+
+export const DOCK_THRESHOLD_EXPORT = DOCK_THRESHOLD;
