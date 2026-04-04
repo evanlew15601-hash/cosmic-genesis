@@ -1,17 +1,20 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { StarSystem, Faction, getStarColor, getStarGlow } from '../game/galaxy';
-import { ShipPhysics } from '../game/travel';
+import { ShipPhysics, calcFuelCost } from '../game/travel';
+import { GameObjective } from '../game/state';
 
 interface StarMapProps {
   stars: StarSystem[];
   factions: Faction[];
   ship: ShipPhysics;
   selectedStarId: string | null;
+  objective: GameObjective;
+  playerFuel: number;
   onSelectStar: (id: string | null) => void;
   onPlotCourse: (id: string) => void;
 }
 
-export default function StarMap({ stars, factions, ship, selectedStarId, onSelectStar, onPlotCourse }: StarMapProps) {
+export default function StarMap({ stars, factions, ship, selectedStarId, objective, playerFuel, onSelectStar, onPlotCourse }: StarMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 1.2 });
   const [dragging, setDragging] = useState(false);
@@ -112,7 +115,19 @@ export default function StarMap({ stars, factions, ship, selectedStarId, onSelec
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
       }
 
+      // Fuel range circle — shows how far the player can travel (UQM starmap pattern)
+      const { sx: prx, sy: pry } = worldToScreen(ship.x, ship.y, canvas);
+      const fuelRange = (playerFuel / 0.1) * camera.zoom; // fuel / rate * zoom
+      ctx.beginPath();
+      ctx.arc(prx, pry, fuelRange, 0, Math.PI * 2);
+      ctx.strokeStyle = playerFuel < 15 ? 'rgba(255,80,80,0.15)' : 'rgba(0,220,220,0.08)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Stars
+
       for (const star of stars) {
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
@@ -139,11 +154,18 @@ export default function StarMap({ stars, factions, ship, selectedStarId, onSelec
         ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(100,100,100,0.5)';
         ctx.fill();
 
-        // Anomaly marker
-        if (star.anomaly && star.explored) {
-          ctx.fillStyle = 'rgba(255,200,0,0.8)';
-          ctx.font = `${10 * camera.zoom}px Orbitron`;
-          ctx.fillText('⚠', sx + r * 2, sy - r * 2);
+        // Objective target marker
+        if (star.id === objective.targetStarId && objective.revealed) {
+          const pulseSize = r * 4 + Math.sin(Date.now() * 0.005) * r * 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, pulseSize, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,200,0,0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,200,0,0.9)';
+          ctx.font = `${12 * camera.zoom}px Orbitron`;
+          ctx.textAlign = 'center';
+          ctx.fillText('◆', sx, sy - pulseSize - 4);
         }
 
         // Name label
