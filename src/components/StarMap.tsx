@@ -317,7 +317,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const factor = e.deltaY > 0 ? 0.9 : 1.1;
-    setCamera(c => ({ ...c, zoom: Math.max(0.3, Math.min(4, c.zoom * factor)) }));
+    setCamera(c => ({ ...c, zoom: Math.max(1.0, Math.min(8, c.zoom * factor)) }));
   };
 
   // Touch support
