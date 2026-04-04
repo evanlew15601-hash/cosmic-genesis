@@ -115,7 +115,19 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
       }
 
+      // Fuel range circle — shows how far the player can travel (UQM starmap pattern)
+      const { sx: prx, sy: pry } = worldToScreen(ship.x, ship.y, canvas);
+      const fuelRange = (playerFuel / 0.1) * camera.zoom; // fuel / rate * zoom
+      ctx.beginPath();
+      ctx.arc(prx, pry, fuelRange, 0, Math.PI * 2);
+      ctx.strokeStyle = playerFuel < 15 ? 'rgba(255,80,80,0.15)' : 'rgba(0,220,220,0.08)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       // Stars
+
       for (const star of stars) {
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
