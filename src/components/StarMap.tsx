@@ -14,7 +14,7 @@ interface StarMapProps {
   onPlotCourse: (id: string) => void;
 }
 
-export default function StarMap({ stars, factions, ship, selectedStarId, onSelectStar, onPlotCourse }: StarMapProps) {
+export default function StarMap({ stars, factions, ship, selectedStarId, objective, playerFuel, onSelectStar, onPlotCourse }: StarMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 1.2 });
   const [dragging, setDragging] = useState(false);
