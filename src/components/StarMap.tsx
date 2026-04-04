@@ -89,14 +89,15 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // Connections
+      // Connections — only draw for explored or nearby stars
       ctx.lineWidth = 0.5;
       for (const star of stars) {
+        if (!star.explored) continue;
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         for (const connId of star.connections) {
           const conn = stars.find(s => s.id === connId)!;
           const { sx: cx2, sy: cy2 } = worldToScreen(conn.x, conn.y, canvas);
-          ctx.strokeStyle = 'rgba(100,120,150,0.06)';
+          ctx.strokeStyle = 'rgba(0,200,220,0.12)';
           ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx2, cy2); ctx.stroke();
         }
       }
