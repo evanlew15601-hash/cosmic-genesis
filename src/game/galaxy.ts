@@ -1,4 +1,5 @@
-// Procedural galaxy generation - fully original
+// Procedural galaxy generation — adapted from UQM's starmap structure
+// Fewer, more meaningful stars. Each star is a destination, not noise.
 
 import { SeededRandom } from '../engine/random';
 
@@ -18,15 +19,20 @@ export interface StarSystem {
   explored: boolean;
   anomaly: boolean;
   connections: string[]; // connected star IDs for travel lanes
+  // UQM-style encounter group: stars have a fixed encounter type they spawn
+  encounterGroup: EncounterGroup | null;
 }
+
+// Stars belong to encounter groups — like UQM, encounters are tied to LOCATION not random chance
+export type EncounterGroup = 'patrol_zone' | 'debris_field' | 'trade_route' | 'danger_zone' | 'anomaly_cluster';
 
 export interface Faction {
   id: string;
   name: string;
-  color: string; // hsl string
-  disposition: number; // -100 to 100 toward player
+  color: string; // hsl values e.g. "140 60% 45%"
+  disposition: number; // -100 to 100
   aggression: number; // 0-1
-  territory: string[]; // star system IDs
+  territory: string[];
   values: string[];
   motto: string;
 }
@@ -46,8 +52,6 @@ const FACTION_NAMES = [
   'Drift Sovereignty',
   'The Pale Accord',
   'Cinderveil Dominion',
-  'Tessera Compact',
-  'The Wound Eternal',
 ];
 
 const FACTION_COLORS = [
@@ -55,8 +59,6 @@ const FACTION_COLORS = [
   '0 70% 50%',   // red
   '45 70% 55%',  // gold
   '270 40% 55%', // purple
-  '187 80% 48%', // cyan
-  '320 60% 50%', // magenta
 ];
 
 const FACTION_VALUES = [
@@ -64,8 +66,6 @@ const FACTION_VALUES = [
   ['expansion', 'dominance', 'clarity'],
   ['balance', 'memory', 'stillness'],
   ['transformation', 'hunger', 'renewal'],
-  ['precision', 'cooperation', 'symmetry'],
-  ['entropy', 'transcendence', 'isolation'],
 ];
 
 const FACTION_MOTTOS = [
@@ -73,8 +73,6 @@ const FACTION_MOTTOS = [
   'The void yields to those who claim it.',
   'In stillness, truth persists.',
   'Burn away what was; become what must be.',
-  'Each part reflects the whole.',
-  'What frays shall not be mended.',
 ];
 
 function generateStarName(rng: SeededRandom): string {
@@ -119,22 +117,46 @@ export function getStarGlow(starClass: StarClass): string {
   }
 }
 
-export function generateGalaxy(seed: number, starCount = 200): { stars: StarSystem[]; factions: Faction[] } {
+function assignEncounterGroup(rng: SeededRandom, starClass: StarClass, hasFaction: boolean): EncounterGroup | null {
+  if (rng.next() < 0.3) return null; // 30% of stars are quiet — no encounters in transit
+  if (starClass === 'void') return 'anomaly_cluster';
+  if (hasFaction) return rng.next() < 0.6 ? 'patrol_zone' : 'trade_route';
+  const r = rng.next();
+  if (r < 0.3) return 'debris_field';
+  if (r < 0.5) return 'danger_zone';
+  if (r < 0.7) return 'trade_route';
+  return null;
+}
+
+/**
+ * Generate galaxy — 50 stars (UQM had ~500 but each was a real destination).
+ * We use fewer, spaced further apart, so each star matters.
+ */
+export function generateGalaxy(seed: number, starCount = 50): { stars: StarSystem[]; factions: Faction[] } {
   const rng = new SeededRandom(seed);
   const stars: StarSystem[] = [];
   const usedNames = new Set<string>();
 
-  // Generate stars in spiral arm pattern
-  for (let i = 0; i < starCount; i++) {
-    // Spiral arms
+  // Poisson-disk-like placement: reject stars too close to existing ones
+  const MIN_DIST = 60; // minimum distance between stars
+
+  for (let attempts = 0; stars.length < starCount && attempts < starCount * 10; attempts++) {
+    // Spiral arms for structure
     const arm = rng.int(0, 3);
     const armAngle = (arm * Math.PI) / 2;
-    const dist = rng.range(50, 480);
-    const angle = armAngle + (dist / 480) * Math.PI * 1.5 + rng.gaussian(0, 0.3);
-    const spread = rng.gaussian(0, 30 + dist * 0.08);
+    const dist = rng.range(60, 460);
+    const angle = armAngle + (dist / 460) * Math.PI * 1.5 + rng.gaussian(0, 0.3);
+    const spread = rng.gaussian(0, 25 + dist * 0.06);
 
     const x = 500 + Math.cos(angle) * dist + Math.cos(angle + Math.PI / 2) * spread;
     const y = 500 + Math.sin(angle) * dist + Math.sin(angle + Math.PI / 2) * spread;
+
+    const cx = Math.max(30, Math.min(970, x));
+    const cy = Math.max(30, Math.min(970, y));
+
+    // Reject if too close to any existing star
+    const tooClose = stars.some(s => Math.hypot(s.x - cx, s.y - cy) < MIN_DIST);
+    if (tooClose) continue;
 
     let name: string;
     do { name = generateStarName(rng); } while (usedNames.has(name));
@@ -144,10 +166,10 @@ export function generateGalaxy(seed: number, starCount = 200): { stars: StarSyst
     const baseRadius = starClass === 'giant' ? 4 : starClass === 'dwarf' ? 1.5 : 2.5;
 
     stars.push({
-      id: `star-${i}`,
+      id: `star-${stars.length}`,
       name,
-      x: Math.max(20, Math.min(980, x)),
-      y: Math.max(20, Math.min(980, y)),
+      x: cx,
+      y: cy,
       starClass,
       radius: baseRadius + rng.range(-0.5, 0.5),
       luminosity: rng.range(0.3, 1),
@@ -155,21 +177,22 @@ export function generateGalaxy(seed: number, starCount = 200): { stars: StarSyst
       resources: rng.next(),
       factionId: null,
       explored: false,
-      anomaly: rng.next() < 0.08,
+      anomaly: rng.next() < 0.1,
       connections: [],
+      encounterGroup: null, // assigned after factions
     });
   }
 
-  // Build connection graph (nearest neighbors)
+  // Build connection graph — connect to 2-3 nearest within range
   for (const star of stars) {
     const distances = stars
       .filter(s => s.id !== star.id)
       .map(s => ({ id: s.id, dist: Math.hypot(s.x - star.x, s.y - star.y) }))
       .sort((a, b) => a.dist - b.dist);
 
-    const connectionCount = rng.int(2, 4);
+    const connectionCount = rng.int(2, 3);
     for (let j = 0; j < Math.min(connectionCount, distances.length); j++) {
-      if (distances[j].dist < 120) {
+      if (distances[j].dist < 180) {
         if (!star.connections.includes(distances[j].id)) {
           star.connections.push(distances[j].id);
         }
@@ -181,27 +204,27 @@ export function generateGalaxy(seed: number, starCount = 200): { stars: StarSyst
     }
   }
 
-  // Generate factions and assign territories
+  // Generate factions (4 instead of 6 — less noise)
   const factions: Faction[] = FACTION_NAMES.map((name, i) => ({
     id: `faction-${i}`,
     name,
     color: FACTION_COLORS[i],
-    disposition: rng.int(-50, 50),
-    aggression: rng.range(0.1, 0.9),
+    disposition: rng.int(-30, 30),
+    aggression: rng.range(0.2, 0.8),
     territory: [],
     values: FACTION_VALUES[i],
     motto: FACTION_MOTTOS[i],
   }));
 
-  // Seed faction territories from random cores and expand
+  // Seed faction territories — smaller, more distinct regions
   for (const faction of factions) {
-    const coreStar = rng.pick(stars.filter(s => !s.factionId));
-    if (!coreStar) continue;
+    const available = stars.filter(s => !s.factionId);
+    if (available.length === 0) continue;
+    const coreStar = rng.pick(available);
     coreStar.factionId = faction.id;
     faction.territory.push(coreStar.id);
 
-    // Expand territory
-    const expansionSize = rng.int(8, 25);
+    const expansionSize = rng.int(4, 10);
     let frontier = [coreStar];
     for (let e = 0; e < expansionSize && frontier.length > 0; e++) {
       const current = rng.pick(frontier);
@@ -217,11 +240,16 @@ export function generateGalaxy(seed: number, starCount = 200): { stars: StarSyst
     }
   }
 
+  // Assign encounter groups AFTER factions are placed
+  for (const star of stars) {
+    star.encounterGroup = assignEncounterGroup(rng, star.starClass, !!star.factionId);
+  }
+
   // Mark player start area as explored
   const centerStars = stars
     .map(s => ({ s, dist: Math.hypot(s.x - 500, s.y - 500) }))
     .sort((a, b) => a.dist - b.dist);
-  for (let i = 0; i < Math.min(5, centerStars.length); i++) {
+  for (let i = 0; i < Math.min(3, centerStars.length); i++) {
     centerStars[i].s.explored = true;
   }
 
