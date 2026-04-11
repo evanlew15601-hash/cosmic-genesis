@@ -1,4 +1,4 @@
-// Game state management — real-time travel, docking, encounters, objective
+// Game state — real-time travel, docking, encounters, objective
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
@@ -21,7 +21,7 @@ export interface PlayerShip {
 export interface GameObjective {
   type: 'signal_source';
   targetStarId: string;
-  starsNeeded: number; // explore this many to reveal the target
+  starsNeeded: number;
   revealed: boolean;
   completed: boolean;
 }
@@ -38,6 +38,7 @@ export interface GameState {
   encounter: Encounter | null;
   objective: GameObjective;
   tick: number;
+  lastEncounterTick: number;
   log: string[];
   keysDown: Set<string>;
 }
@@ -45,16 +46,15 @@ export interface GameState {
 const DEFAULT_SEED = 42;
 
 function createObjective(stars: StarSystem[], rng: SeededRandom): GameObjective {
-  // Pick a distant star as the signal source — player must explore to find it
   const farStars = stars.filter(s => {
     const d = Math.hypot(s.x - 500, s.y - 500);
-    return d > 250;
+    return d > 200;
   });
   const target = rng.pick(farStars.length > 0 ? farStars : stars);
   return {
     type: 'signal_source',
     targetStarId: target.id,
-    starsNeeded: 12, // explore 12 stars to triangulate the signal
+    starsNeeded: 8, // reduced from 12 — fewer stars means faster reveal
     revealed: false,
     completed: false,
   };
@@ -71,11 +71,11 @@ function createInitialState(seed: number): GameState {
     stars,
     factions,
     player: {
-      fuel: 50,      // Start with half tank — forces early resource awareness
+      fuel: 50,
       maxFuel: 100,
       hull: 100,
       maxHull: 100,
-      credits: 200,   // Enough for ~1 full refuel
+      credits: 200,
       cargo: [],
       starsExplored: stars.filter(s => s.explored).length,
     },
@@ -85,10 +85,10 @@ function createInitialState(seed: number): GameState {
     encounter: null,
     objective: createObjective(stars, rng),
     tick: 0,
+    lastEncounterTick: -999,
     log: [
       'A faint signal echoes across hyperspace. Origin: unknown.',
       'Explore star systems to triangulate the source.',
-      'Dock at stars to refuel. Fuel is limited. Choose routes wisely.',
     ],
     keysDown: new Set(),
   };
@@ -114,26 +114,25 @@ export function useGameState() {
       const target = prev.stars.find(s => s.id === starId);
       if (!target) return prev;
       const fuelCost = calcFuelCost(prev.ship.x, prev.ship.y, target.x, target.y);
-      
+
       if (prev.player.fuel < fuelCost) {
         return {
           ...prev,
-          log: [...prev.log.slice(-20), `⚠ Insufficient fuel for ${target.name}. Need ${fuelCost}, have ${Math.round(prev.player.fuel)}. Dock to refuel.`],
+          log: [...prev.log.slice(-20), `⚠ Insufficient fuel for ${target.name}. Need ${fuelCost}, have ${Math.round(prev.player.fuel)}.`],
         };
       }
 
-      // Undock if docked
       const newShip = setCourse(
         prev.ship.dockedAtStarId ? undock(prev.ship) : prev.ship,
         target.x, target.y
       );
-      
+
       return {
         ...prev,
         phase: 'galaxy',
         ship: newShip,
         selectedStarId: starId,
-        log: [...prev.log.slice(-20), `Course set: ${target.name}. Fuel cost: ${fuelCost}. Engaging autopilot.`],
+        log: [...prev.log.slice(-20), `Course set: ${target.name}. Fuel cost: ${fuelCost}.`],
       };
     });
   }, []);
@@ -146,7 +145,6 @@ export function useGameState() {
     }));
   }, []);
 
-  // Dock at nearest star
   const dockAtNearestStar = useCallback(() => {
     setState(prev => {
       if (!prev.nearestStarId) return prev;
@@ -154,7 +152,7 @@ export function useGameState() {
       if (!star) return prev;
       const dist = Math.hypot(star.x - prev.ship.x, star.y - prev.ship.y);
       if (dist > DOCK_THRESHOLD_EXPORT) {
-        return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock. Get closer.'] };
+        return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock.'] };
       }
       return {
         ...prev,
@@ -165,7 +163,6 @@ export function useGameState() {
     });
   }, []);
 
-  // Refuel at docked star (UQM: buy fuel with credits)
   const refuelAtStar = useCallback(() => {
     setState(prev => {
       const fuelNeeded = prev.player.maxFuel - prev.player.fuel;
@@ -178,12 +175,11 @@ export function useGameState() {
       return {
         ...prev,
         player: { ...prev.player, fuel: prev.player.fuel + amount, credits: prev.player.credits - cost },
-        log: [...prev.log.slice(-20), `Refueled +${amount} units. Cost: ${cost} CR.`],
+        log: [...prev.log.slice(-20), `Refueled +${amount}. Cost: ${cost} CR.`],
       };
     });
   }, []);
 
-  // Repair hull at docked star
   const repairAtStar = useCallback(() => {
     setState(prev => {
       const hullNeeded = prev.player.maxHull - prev.player.hull;
@@ -201,13 +197,12 @@ export function useGameState() {
     });
   }, []);
 
-  // Undock and return to galaxy
   const undockFromStar = useCallback(() => {
     setState(prev => ({
       ...prev,
       phase: 'galaxy',
       ship: undock(prev.ship),
-      log: [...prev.log.slice(-20), 'Departing station. Engines online.'],
+      log: [...prev.log.slice(-20), 'Departing. Engines online.'],
     }));
   }, []);
 
@@ -215,7 +210,7 @@ export function useGameState() {
     setState(prev => {
       if (!prev.encounter) return prev;
       const outcome = resolveEncounter(prev.encounter, choiceIndex, rngRef.current, prev.player.credits);
-      
+
       const newFuel = Math.max(0, Math.min(prev.player.maxFuel, prev.player.fuel + outcome.fuelDelta));
       const newHull = Math.max(0, Math.min(prev.player.maxHull, prev.player.hull + outcome.hullDelta));
       const newCredits = Math.max(0, prev.player.credits + outcome.creditsDelta);
@@ -248,7 +243,6 @@ export function useGameState() {
     const onKeyDown = (e: KeyboardEvent) => {
       keysRef.current.add(e.key.toLowerCase());
       if (e.key === 'Escape') cancelAutopilot();
-      // D key to dock when near a star
       if (e.key.toLowerCase() === 'e') dockAtNearestStar();
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -274,7 +268,7 @@ export function useGameState() {
 
       setState(prev => {
         if (prev.phase !== 'galaxy') return prev;
-        
+
         const keys = keysRef.current;
         const thrustInput = keys.has('w') || keys.has('arrowup');
         const leftInput = keys.has('a') || keys.has('arrowleft');
@@ -293,6 +287,7 @@ export function useGameState() {
         let newPhase: GamePhase = prev.phase;
         let newObjective = prev.objective;
         let starsExplored = prev.player.starsExplored;
+        let lastEncounterTick = prev.lastEncounterTick;
 
         // Find nearest star
         let nearestId: string | null = null;
@@ -305,28 +300,26 @@ export function useGameState() {
           }
         }
 
-        // Mark stars explored when close + auto-dock on arrival
+        // Mark stars explored when close
         if (nearestDist < DOCK_THRESHOLD_EXPORT) {
           const ns = prev.stars.find(s => s.id === nearestId);
           if (ns && !ns.explored) {
             newStars = prev.stars.map(s => s.id === nearestId ? { ...s, explored: true } : s);
             starsExplored++;
             const faction = ns.factionId ? prev.factions.find(f => f.id === ns.factionId) : null;
-            newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}. ${faction ? faction.name + ' territory.' : 'Unclaimed space.'} [${starsExplored}/${newObjective.starsNeeded} explored]`];
+            newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}.${faction ? ' ' + faction.name + '.' : ''} [${starsExplored}/${newObjective.starsNeeded}]`];
 
-            // Check if objective is revealed
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
               if (targetStar) {
-                newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: Source is at ${targetStar.name}! Set course immediately.`];
+                newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: ${targetStar.name}. Set course.`];
               }
             }
 
-            // Check if objective is completed
             if (nearestId === newObjective.targetStarId && newObjective.revealed) {
               newObjective = { ...newObjective, completed: true };
-              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE FOUND. Mission complete. You have uncovered the truth.`];
+              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE FOUND. Mission complete.`];
             }
           }
         }
@@ -335,7 +328,7 @@ export function useGameState() {
         if (arrived && nearestId && nearestDist < DOCK_THRESHOLD_EXPORT) {
           const arrStar = prev.stars.find(s => s.id === nearestId);
           if (arrStar) {
-            newLog = [...newLog.slice(-20), `Arrived at ${arrStar.name}. Docking...`];
+            newLog = [...newLog.slice(-20), `Arrived at ${arrStar.name}. Docking.`];
             return {
               ...prev,
               phase: 'docked' as GamePhase,
@@ -345,20 +338,24 @@ export function useGameState() {
               player: { ...prev.player, fuel: newFuel, starsExplored },
               objective: newObjective,
               tick: newTick,
+              lastEncounterTick,
               log: newLog,
             };
           }
         }
 
-        // Check for encounters (only when moving in hyperspace)
-        const encounter = checkForEncounter(newShip, prev.stars, prev.factions, rngRef.current, newTick);
+        // Check for encounters — territory-based, with cooldown
+        const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
+        if (encounter) {
+          lastEncounterTick = newTick;
+        }
 
         // Fuel warnings
         if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) {
-          newLog = [...newLog.slice(-20), '⚠ FUEL LOW. Dock at nearest star to refuel.'];
+          newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
         }
         if (newFuel <= 0 && prev.player.fuel > 0) {
-          newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift. Wait for a trader encounter or restart.'];
+          newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift.'];
         }
 
         return {
@@ -369,6 +366,7 @@ export function useGameState() {
           player: { ...prev.player, fuel: newFuel, starsExplored },
           objective: newObjective,
           tick: newTick,
+          lastEncounterTick,
           log: newLog,
           phase: encounter ? 'encounter' : newPhase,
           encounter: encounter ?? prev.encounter,

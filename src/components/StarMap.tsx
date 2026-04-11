@@ -16,43 +16,32 @@ interface StarMapProps {
 
 export default function StarMap({ stars, factions, ship, selectedStarId, objective, playerFuel, onSelectStar, onPlotCourse }: StarMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 3.5 });
+  const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 2.5 });
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hovered, setHovered] = useState<string | null>(null);
   const [followShip, setFollowShip] = useState(true);
   const animRef = useRef(0);
 
-  // Follow ship when in follow mode
   useEffect(() => {
     if (followShip) {
-      setCamera(c => ({
-        ...c,
-        x: c.x + (ship.x - c.x) * 0.1,
-        y: c.y + (ship.y - c.y) * 0.1,
-      }));
+      setCamera(c => ({ ...c, x: c.x + (ship.x - c.x) * 0.12, y: c.y + (ship.y - c.y) * 0.12 }));
     }
   }, [ship.x, ship.y, followShip]);
 
   const worldToScreen = useCallback((wx: number, wy: number, canvas: HTMLCanvasElement) => {
     const cx = canvas.offsetWidth / 2;
     const cy = canvas.offsetHeight / 2;
-    return {
-      sx: cx + (wx - camera.x) * camera.zoom,
-      sy: cy + (wy - camera.y) * camera.zoom,
-    };
+    return { sx: cx + (wx - camera.x) * camera.zoom, sy: cy + (wy - camera.y) * camera.zoom };
   }, [camera]);
 
   const screenToWorld = useCallback((sx: number, sy: number, canvas: HTMLCanvasElement) => {
     const cx = canvas.offsetWidth / 2;
     const cy = canvas.offsetHeight / 2;
-    return {
-      wx: (sx - cx) / camera.zoom + camera.x,
-      wy: (sy - cy) / camera.zoom + camera.y,
-    };
+    return { wx: (sx - cx) / camera.zoom + camera.x, wy: (sy - cy) / camera.zoom + camera.y };
   }, [camera]);
 
-  // Render loop
+  // Render
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -76,8 +65,8 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       ctx.fillStyle = 'hsl(230, 25%, 3%)';
       ctx.fillRect(0, 0, w, h);
 
-      // Grid
-      ctx.strokeStyle = 'rgba(100,140,180,0.04)';
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(100,140,180,0.03)';
       ctx.lineWidth = 0.5;
       const gridSize = 50 * camera.zoom;
       const offsetX = (w / 2 - camera.x * camera.zoom) % gridSize;
@@ -89,92 +78,100 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // Connections — only draw for explored or nearby stars
+      // Connections — thin, only explored
       ctx.lineWidth = 0.5;
+      ctx.strokeStyle = 'rgba(0,200,220,0.08)';
       for (const star of stars) {
         if (!star.explored) continue;
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         for (const connId of star.connections) {
-          const conn = stars.find(s => s.id === connId)!;
+          const conn = stars.find(s => s.id === connId);
+          if (!conn) continue;
           const { sx: cx2, sy: cy2 } = worldToScreen(conn.x, conn.y, canvas);
-          ctx.strokeStyle = 'rgba(0,200,220,0.12)';
           ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(cx2, cy2); ctx.stroke();
         }
       }
 
-      // Faction territories
+      // Faction territory — very subtle background tint
       for (const star of stars) {
-        if (!star.factionId) continue;
+        if (!star.factionId || !star.explored) continue;
         const faction = factions.find(f => f.id === star.factionId);
         if (!faction) continue;
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
-        const r = 30 * camera.zoom;
+        const r = 25 * camera.zoom;
         const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-        grad.addColorStop(0, `hsla(${faction.color.replace(/ /g, ', ')}, 0.08)`);
+        const [hue, sat, lit] = faction.color.split(' ');
+        grad.addColorStop(0, `hsla(${hue}, ${sat}, ${lit}, 0.06)`);
         grad.addColorStop(1, 'transparent');
         ctx.fillStyle = grad;
-        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Fuel range circle — shows how far the player can travel (UQM starmap pattern)
+      // Fuel range circle
       const { sx: prx, sy: pry } = worldToScreen(ship.x, ship.y, canvas);
-      const fuelRange = (playerFuel / 0.1) * camera.zoom; // fuel / rate * zoom
+      const fuelRange = (playerFuel / 0.1) * camera.zoom;
       ctx.beginPath();
       ctx.arc(prx, pry, fuelRange, 0, Math.PI * 2);
-      ctx.strokeStyle = playerFuel < 15 ? 'rgba(255,80,80,0.15)' : 'rgba(0,220,220,0.08)';
+      ctx.strokeStyle = playerFuel < 15 ? 'rgba(255,80,80,0.1)' : 'rgba(0,220,220,0.06)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 8]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Stars
-
+      // Stars — clean, minimal
       for (const star of stars) {
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
-        if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+        if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
 
-        const r = Math.max(2.5, star.radius * camera.zoom * 0.8);
+        const r = Math.max(2, star.radius * camera.zoom * 0.7);
         const isSelected = star.id === selectedStarId;
         const isHovered = star.id === hovered;
         const isExplored = star.explored;
 
-        // Glow — bigger and brighter
-        const glowR = r * (isSelected ? 6 : isHovered ? 5 : isExplored ? 3 : 1.5);
+        // Glow — subtle
+        const glowR = r * (isSelected ? 5 : isHovered ? 4 : isExplored ? 2.5 : 1.2);
         const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
-        glowGrad.addColorStop(0, isExplored ? getStarGlow(star.starClass) : 'rgba(150,150,150,0.15)');
+        glowGrad.addColorStop(0, isExplored ? getStarGlow(star.starClass) : 'rgba(150,150,150,0.08)');
         glowGrad.addColorStop(1, 'transparent');
         ctx.fillStyle = glowGrad;
         ctx.beginPath();
         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Star body — unexplored stars still visible but dimmer
-        const displayR = isSelected ? r * 1.5 : isHovered ? r * 1.3 : r;
+        // Star body
+        const displayR = isSelected ? r * 1.4 : isHovered ? r * 1.2 : r;
         ctx.beginPath();
         ctx.arc(sx, sy, displayR, 0, Math.PI * 2);
-        ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(160,170,180,0.4)';
+        ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(160,170,180,0.3)';
         ctx.fill();
 
-        // Objective target marker
-        if (star.id === objective.targetStarId && objective.revealed) {
-          const pulseSize = r * 4 + Math.sin(Date.now() * 0.005) * r * 2;
+        // Selection ring
+        if (isSelected) {
           ctx.beginPath();
-          ctx.arc(sx, sy, pulseSize, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(255,200,0,0.5)';
-          ctx.lineWidth = 1.5;
+          ctx.arc(sx, sy, displayR + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(0,220,220,0.6)';
+          ctx.lineWidth = 1;
           ctx.stroke();
-          ctx.fillStyle = 'rgba(255,200,0,0.9)';
-          ctx.font = `${12 * camera.zoom}px Orbitron`;
-          ctx.textAlign = 'center';
-          ctx.fillText('◆', sx, sy - pulseSize - 4);
         }
 
-        // Name label
-        if (camera.zoom > 0.8 || isSelected || isHovered) {
-          ctx.font = `${Math.max(8, 10 * camera.zoom)}px 'Share Tech Mono'`;
-          ctx.fillStyle = isSelected ? 'rgba(0,220,220,0.9)' : 'rgba(180,200,220,0.5)';
+        // Objective marker
+        if (star.id === objective.targetStarId && objective.revealed) {
+          const pulseSize = r * 4 + Math.sin(Date.now() * 0.004) * r * 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, pulseSize, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,200,0,0.4)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Name — only when zoomed in or interacting
+        if ((camera.zoom > 1.5 && isExplored) || isSelected || isHovered) {
+          ctx.font = `${Math.max(8, 9 * camera.zoom)}px 'Share Tech Mono'`;
+          ctx.fillStyle = isSelected ? 'rgba(0,220,220,0.9)' : 'rgba(180,200,220,0.4)';
           ctx.textAlign = 'center';
-          ctx.fillText(star.name, sx, sy + displayR + 12 * camera.zoom);
+          ctx.fillText(star.name, sx, sy + displayR + 10 * camera.zoom);
         }
       }
 
@@ -182,87 +179,66 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       if (ship.courseTarget) {
         const { sx: sx1, sy: sy1 } = worldToScreen(ship.x, ship.y, canvas);
         const { sx: sx2, sy: sy2 } = worldToScreen(ship.courseTarget.x, ship.courseTarget.y, canvas);
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = 'rgba(0,220,220,0.3)';
+        ctx.setLineDash([3, 5]);
+        ctx.strokeStyle = 'rgba(0,220,220,0.25)';
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(sx1, sy1);
-        ctx.lineTo(sx2, sy2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2, sy2); ctx.stroke();
         ctx.setLineDash([]);
       }
 
-      // Player ship — LARGE and bright, always visible
+      // Player ship
       const { sx: psx, sy: psy } = worldToScreen(ship.x, ship.y, canvas);
-      const shipSize = Math.max(10, 8 * camera.zoom);
+      const shipSize = Math.max(8, 6 * camera.zoom);
       const heading = ship.heading;
 
-      // Ship glow (always visible even when not thrusting)
-      const shipGlow = ctx.createRadialGradient(psx, psy, 0, psx, psy, shipSize * 3);
-      shipGlow.addColorStop(0, 'rgba(0,220,255,0.3)');
+      // Ship glow
+      const shipGlow = ctx.createRadialGradient(psx, psy, 0, psx, psy, shipSize * 2.5);
+      shipGlow.addColorStop(0, 'rgba(0,220,255,0.25)');
       shipGlow.addColorStop(1, 'transparent');
       ctx.fillStyle = shipGlow;
       ctx.beginPath();
-      ctx.arc(psx, psy, shipSize * 3, 0, Math.PI * 2);
+      ctx.arc(psx, psy, shipSize * 2.5, 0, Math.PI * 2);
       ctx.fill();
 
       // Thrust trail
       if (ship.thrusting) {
-        const trailLen = shipSize * 2;
+        const trailLen = shipSize * 1.8;
         const trailX = psx - Math.cos(heading) * trailLen;
         const trailY = psy - Math.sin(heading) * trailLen;
         const trailGrad = ctx.createLinearGradient(psx, psy, trailX, trailY);
-        trailGrad.addColorStop(0, 'rgba(0,200,255,0.8)');
-        trailGrad.addColorStop(0.5, 'rgba(0,150,255,0.3)');
+        trailGrad.addColorStop(0, 'rgba(0,200,255,0.7)');
         trailGrad.addColorStop(1, 'transparent');
         ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(psx, psy);
-        ctx.lineTo(trailX, trailY);
-        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(psx, psy); ctx.lineTo(trailX, trailY); ctx.stroke();
       }
 
-      // Ship body (triangle)
+      // Ship triangle
       ctx.save();
       ctx.translate(psx, psy);
       ctx.rotate(heading);
       ctx.beginPath();
       ctx.moveTo(shipSize, 0);
-      ctx.lineTo(-shipSize * 0.6, -shipSize * 0.5);
-      ctx.lineTo(-shipSize * 0.3, 0);
-      ctx.lineTo(-shipSize * 0.6, shipSize * 0.5);
+      ctx.lineTo(-shipSize * 0.6, -shipSize * 0.45);
+      ctx.lineTo(-shipSize * 0.25, 0);
+      ctx.lineTo(-shipSize * 0.6, shipSize * 0.45);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(0,240,255,1)';
+      ctx.fillStyle = 'rgba(0,240,255,0.95)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.restore();
-
-      // Radar pulse
-      const pulse = 1 + 0.3 * Math.sin(timestamp * 0.003);
-      ctx.beginPath();
-      ctx.arc(psx, psy, shipSize * 2.5 * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(0,220,220,0.25)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
 
       animRef.current = requestAnimationFrame(draw);
     };
 
     animRef.current = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(animRef.current);
-      window.removeEventListener('resize', resize);
-    };
-  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen]);
+    return () => { cancelAnimationFrame(animRef.current); window.removeEventListener('resize', resize); };
+  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel]);
 
-  // Mouse interactions
-  const handleMouseDown = (e: React.MouseEvent) => {
-    setDragging(true);
-    setDragStart({ x: e.clientX, y: e.clientY });
-  };
+  // Mouse
+  const handleMouseDown = (e: React.MouseEvent) => { setDragging(true); setDragStart({ x: e.clientX, y: e.clientY }); };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     const canvas = canvasRef.current!;
@@ -274,60 +250,41 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       setDragStart({ x: e.clientX, y: e.clientY });
       return;
     }
-
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const { wx, wy } = screenToWorld(mx, my, canvas);
-
     let closestId: string | null = null;
     let closestDist = 15 / camera.zoom;
     for (const star of stars) {
       const d = Math.hypot(star.x - wx, star.y - wy);
-      if (d < closestDist) {
-        closestDist = d;
-        closestId = star.id;
-      }
+      if (d < closestDist) { closestDist = d; closestId = star.id; }
     }
     setHovered(closestId);
-    canvas.style.cursor = closestId ? 'pointer' : 'grab';
+    canvas.style.cursor = closestId ? 'pointer' : dragging ? 'grabbing' : 'default';
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
     if (dragging) {
       const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-      if (moved < 5 && hovered) {
-        onSelectStar(hovered);
-      } else if (moved < 5) {
-        onSelectStar(null);
-        setFollowShip(true);
-      }
+      if (moved < 5 && hovered) onSelectStar(hovered);
+      else if (moved < 5) { onSelectStar(null); setFollowShip(true); }
     }
     setDragging(false);
   };
 
-  const handleDoubleClick = (e: React.MouseEvent) => {
-    // Double-click a star to immediately plot course
-    if (hovered) {
-      onPlotCourse(hovered);
-      setFollowShip(true);
-    }
-  };
+  const handleDoubleClick = () => { if (hovered) { onPlotCourse(hovered); setFollowShip(true); } };
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const factor = e.deltaY > 0 ? 0.9 : 1.1;
-    setCamera(c => ({ ...c, zoom: Math.max(1.0, Math.min(8, c.zoom * factor)) }));
+    setCamera(c => ({ ...c, zoom: Math.max(0.8, Math.min(6, c.zoom * factor)) }));
   };
 
-  // Touch support
+  // Touch
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      setDragging(true);
-      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
-    }
+    if (e.touches.length === 1) { setDragging(true); setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY }); }
   };
-
   const handleTouchMove = (e: React.TouchEvent) => {
     if (dragging && e.touches.length === 1) {
       setFollowShip(false);
@@ -337,7 +294,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
     }
   };
-
   const handleTouchEnd = () => setDragging(false);
 
   return (
