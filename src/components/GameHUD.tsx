@@ -1,36 +1,31 @@
-import { StarSystem, Faction, getStarColor } from '../game/galaxy';
-import { PlayerShip, GameObjective } from '../game/state';
-import { ShipPhysics, getSpeedFraction, calcFuelCost } from '../game/travel';
+// GameHUD — minimal cockpit overlay (uses GameContext, no prop drilling)
 
-interface GameHUDProps {
-  player: PlayerShip;
-  ship: ShipPhysics;
-  selectedStar: StarSystem | null;
-  nearestStar: StarSystem | null;
-  factions: Faction[];
-  objective: GameObjective;
-  stars: StarSystem[];
-  log: string[];
-  canDock: boolean;
-  onPlotCourse: (id: string) => void;
-  onCancelAutopilot: () => void;
-  onDock: () => void;
-  onDeselect: () => void;
-}
+import { getStarColor } from '../game/galaxy';
+import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/travel';
+import { useGame } from '../game/GameContext';
 
-export default function GameHUD({
-  player, ship, selectedStar, nearestStar, factions, objective, stars, log,
-  canDock, onPlotCourse, onCancelAutopilot, onDock, onDeselect,
-}: GameHUDProps) {
+export default function GameHUD() {
+  const { state, actions } = useGame();
+  const { player, ship, stars, factions, objective, log, nearestStarId } = state;
+
+  const selectedStar = state.selectedStarId ? stars.find(s => s.id === state.selectedStarId) ?? null : null;
+  const nearestStar = nearestStarId ? stars.find(s => s.id === nearestStarId) ?? null : null;
+  const nearestDist = nearestStar ? Math.hypot(nearestStar.x - ship.x, nearestStar.y - ship.y) : Infinity;
+  const canDock = nearestDist < DOCK_THRESHOLD_EXPORT && state.phase === 'galaxy';
+
   const speed = getSpeedFraction(ship);
   const selectedFaction = selectedStar?.factionId ? factions.find(f => f.id === selectedStar.factionId) : null;
   const fuelCost = selectedStar ? calcFuelCost(ship.x, ship.y, selectedStar.x, selectedStar.y) : 0;
   const canAffordTrip = player.fuel >= fuelCost;
   const targetStar = objective.revealed ? stars.find(s => s.id === objective.targetStarId) : null;
 
+  const isAdrift = player.fuel <= 0 && Math.hypot(ship.vx, ship.vy) < 5;
+  const canBeacon = isAdrift && !state.distressBeaconCooldown;
+  const canScavenge = state.nearbyDebris;
+
   return (
     <div className="absolute inset-0 pointer-events-none z-10 flex flex-col">
-      {/* Top bar — compact */}
+      {/* Top bar */}
       <div className="flex justify-between items-start p-2 gap-2">
         <div className="hud-panel rounded-sm px-2 py-1 pointer-events-auto flex items-center gap-3">
           <HudBar label="FUEL" value={player.fuel} max={player.maxFuel} color="hsl(var(--primary))" critical={player.fuel < 15} />
@@ -42,14 +37,14 @@ export default function GameHUD({
           <span className="font-mono text-[9px] text-muted-foreground">{Math.round(speed * 100)}%</span>
           <span className="font-mono text-[9px] text-foreground/50">{Math.round(((ship.heading * 180 / Math.PI) + 360) % 360)}°</span>
           {ship.autopilot && (
-            <button onClick={onCancelAutopilot} className="font-display text-[8px] tracking-widest text-primary border border-primary/30 px-1 hover:bg-primary/10">
+            <button onClick={actions.cancelAutopilot} className="font-display text-[8px] tracking-widest text-primary border border-primary/30 px-1 hover:bg-primary/10">
               AUTO
             </button>
           )}
         </div>
       </div>
 
-      {/* Mission — top left, below status */}
+      {/* Mission */}
       <div className="absolute top-10 left-2">
         <div className="hud-panel rounded-sm px-2 py-1 pointer-events-auto">
           <p className="font-mono text-[8px] text-muted-foreground/60">MISSION</p>
@@ -63,11 +58,11 @@ export default function GameHUD({
         </div>
       </div>
 
-      {/* Dock prompt — center top */}
+      {/* Dock prompt */}
       {canDock && nearestStar && (
         <div className="absolute top-10 left-1/2 -translate-x-1/2">
           <button
-            onClick={onDock}
+            onClick={actions.dockAtNearestStar}
             className="hud-panel rounded-sm px-3 py-1 pointer-events-auto font-display text-[9px] tracking-widest text-accent border-accent/40 hover:bg-accent/10 animate-pulse"
           >
             [E] DOCK AT {nearestStar.name.toUpperCase()}
@@ -75,10 +70,40 @@ export default function GameHUD({
         </div>
       )}
 
-      {/* Selected star — bottom right, minimal */}
+      {/* Adrift — distress beacon + scavenge */}
+      {isAdrift && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1">
+          <p className="font-mono text-[10px] text-destructive animate-pulse tracking-widest">⚠ ADRIFT — NO FUEL</p>
+          {canBeacon && (
+            <button
+              onClick={actions.sendDistressBeacon}
+              className="hud-panel rounded-sm px-3 py-1 pointer-events-auto font-display text-[9px] tracking-widest text-yellow-400 border-yellow-500/40 hover:bg-yellow-500/10"
+            >
+              [B] SEND DISTRESS BEACON
+            </button>
+          )}
+          {state.distressBeaconCooldown && (
+            <p className="font-mono text-[8px] text-muted-foreground">Beacon active... awaiting response</p>
+          )}
+        </div>
+      )}
+
+      {/* Scavenge prompt */}
+      {canScavenge && !isAdrift && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2">
+          <button
+            onClick={actions.scavengeDebris}
+            className="hud-panel rounded-sm px-3 py-1 pointer-events-auto font-display text-[9px] tracking-widest text-yellow-300 border-yellow-400/30 hover:bg-yellow-400/10"
+          >
+            [F] SCAVENGE DEBRIS
+          </button>
+        </div>
+      )}
+
+      {/* Selected star panel */}
       {selectedStar && (
         <div className="absolute bottom-12 right-2 w-48 hud-panel rounded-sm p-2 pointer-events-auto animate-warp-in">
-          <button onClick={onDeselect} className="absolute top-1 right-1.5 font-mono text-[9px] text-muted-foreground hover:text-foreground">✕</button>
+          <button onClick={() => actions.selectStar(null)} className="absolute top-1 right-1.5 font-mono text-[9px] text-muted-foreground hover:text-foreground">✕</button>
           <div className="flex items-center gap-1.5 mb-1">
             <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: getStarColor(selectedStar.starClass) }} />
             <span className="font-display text-[10px] tracking-wider text-foreground">{selectedStar.name}</span>
@@ -91,7 +116,7 @@ export default function GameHUD({
             FUEL: {fuelCost} (have {Math.round(player.fuel)})
           </p>
           <button
-            onClick={() => onPlotCourse(selectedStar.id)}
+            onClick={() => actions.plotCourse(selectedStar.id)}
             disabled={!canAffordTrip}
             className={`w-full font-display text-[9px] tracking-widest py-1 border transition-all ${
               canAffordTrip
@@ -104,7 +129,7 @@ export default function GameHUD({
         </div>
       )}
 
-      {/* Log — bottom, last 2 entries only */}
+      {/* Log */}
       <div className="mt-auto p-2">
         <div className="hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-md">
           {log.slice(-2).map((entry, i) => (
@@ -115,10 +140,10 @@ export default function GameHUD({
         </div>
       </div>
 
-      {/* Controls hint — very subtle */}
+      {/* Controls hint */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
         <p className="font-mono text-[7px] text-muted-foreground/20 tracking-widest">
-          W THRUST • A/D STEER • E DOCK • CLICK STAR • DBL-CLICK COURSE
+          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • CLICK STAR • DBL-CLICK COURSE
         </p>
       </div>
     </div>

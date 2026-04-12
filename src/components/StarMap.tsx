@@ -1,20 +1,14 @@
+// StarMap — main galaxy view canvas (uses GameContext, no prop drilling)
+
 import { useRef, useEffect, useState, useCallback } from 'react';
-import { StarSystem, Faction, getStarColor, getStarGlow } from '../game/galaxy';
-import { ShipPhysics, calcFuelCost } from '../game/travel';
-import { GameObjective } from '../game/state';
+import { getStarColor, getStarGlow } from '../game/galaxy';
+import { useGame } from '../game/GameContext';
 
-interface StarMapProps {
-  stars: StarSystem[];
-  factions: Faction[];
-  ship: ShipPhysics;
-  selectedStarId: string | null;
-  objective: GameObjective;
-  playerFuel: number;
-  onSelectStar: (id: string | null) => void;
-  onPlotCourse: (id: string) => void;
-}
+export default function StarMap() {
+  const { state, actions } = useGame();
+  const { stars, factions, ship, selectedStarId, objective, player } = state;
+  const playerFuel = player.fuel;
 
-export default function StarMap({ stars, factions, ship, selectedStarId, objective, playerFuel, onSelectStar, onPlotCourse }: StarMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [camera, setCamera] = useState({ x: ship.x, y: ship.y, zoom: 2.5 });
   const [dragging, setDragging] = useState(false);
@@ -54,18 +48,17 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
     resize();
     window.addEventListener('resize', resize);
 
-    const draw = (timestamp: number) => {
+    const draw = () => {
       const w = canvas.offsetWidth;
       const h = canvas.offsetHeight;
       const dpr = window.devicePixelRatio;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Background
       ctx.fillStyle = 'hsl(230, 25%, 3%)';
       ctx.fillRect(0, 0, w, h);
 
-      // Subtle grid
+      // Grid
       ctx.strokeStyle = 'rgba(100,140,180,0.03)';
       ctx.lineWidth = 0.5;
       const gridSize = 50 * camera.zoom;
@@ -78,7 +71,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // Connections — thin, only explored
+      // Connections
       ctx.lineWidth = 0.5;
       ctx.strokeStyle = 'rgba(0,200,220,0.08)';
       for (const star of stars) {
@@ -92,7 +85,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         }
       }
 
-      // Faction territory — very subtle background tint
+      // Faction territory
       for (const star of stars) {
         if (!star.factionId || !star.explored) continue;
         const faction = factions.find(f => f.id === star.factionId);
@@ -120,7 +113,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Stars — clean, minimal
+      // Stars
       for (const star of stars) {
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
@@ -130,7 +123,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         const isHovered = star.id === hovered;
         const isExplored = star.explored;
 
-        // Glow — subtle
         const glowR = r * (isSelected ? 5 : isHovered ? 4 : isExplored ? 2.5 : 1.2);
         const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
         glowGrad.addColorStop(0, isExplored ? getStarGlow(star.starClass) : 'rgba(150,150,150,0.08)');
@@ -140,14 +132,12 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Star body
         const displayR = isSelected ? r * 1.4 : isHovered ? r * 1.2 : r;
         ctx.beginPath();
         ctx.arc(sx, sy, displayR, 0, Math.PI * 2);
         ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(160,170,180,0.3)';
         ctx.fill();
 
-        // Selection ring
         if (isSelected) {
           ctx.beginPath();
           ctx.arc(sx, sy, displayR + 4, 0, Math.PI * 2);
@@ -156,7 +146,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
           ctx.stroke();
         }
 
-        // Objective marker
         if (star.id === objective.targetStarId && objective.revealed) {
           const pulseSize = r * 4 + Math.sin(Date.now() * 0.004) * r * 1.5;
           ctx.beginPath();
@@ -166,7 +155,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
           ctx.stroke();
         }
 
-        // Name — only when zoomed in or interacting
         if ((camera.zoom > 1.5 && isExplored) || isSelected || isHovered) {
           ctx.font = `${Math.max(8, 9 * camera.zoom)}px 'Share Tech Mono'`;
           ctx.fillStyle = isSelected ? 'rgba(0,220,220,0.9)' : 'rgba(180,200,220,0.4)';
@@ -191,7 +179,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       const shipSize = Math.max(8, 6 * camera.zoom);
       const heading = ship.heading;
 
-      // Ship glow
       const shipGlow = ctx.createRadialGradient(psx, psy, 0, psx, psy, shipSize * 2.5);
       shipGlow.addColorStop(0, 'rgba(0,220,255,0.25)');
       shipGlow.addColorStop(1, 'transparent');
@@ -200,7 +187,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
       ctx.arc(psx, psy, shipSize * 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Thrust trail
       if (ship.thrusting) {
         const trailLen = shipSize * 1.8;
         const trailX = psx - Math.cos(heading) * trailLen;
@@ -213,7 +199,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
         ctx.beginPath(); ctx.moveTo(psx, psy); ctx.lineTo(trailX, trailY); ctx.stroke();
       }
 
-      // Ship triangle
       ctx.save();
       ctx.translate(psx, psy);
       ctx.rotate(heading);
@@ -237,7 +222,7 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
     return () => { cancelAnimationFrame(animRef.current); window.removeEventListener('resize', resize); };
   }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel]);
 
-  // Mouse
+  // Mouse handlers
   const handleMouseDown = (e: React.MouseEvent) => { setDragging(true); setDragStart({ x: e.clientX, y: e.clientY }); };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -267,13 +252,13 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
   const handleMouseUp = (e: React.MouseEvent) => {
     if (dragging) {
       const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-      if (moved < 5 && hovered) onSelectStar(hovered);
-      else if (moved < 5) { onSelectStar(null); setFollowShip(true); }
+      if (moved < 5 && hovered) actions.selectStar(hovered);
+      else if (moved < 5) { actions.selectStar(null); setFollowShip(true); }
     }
     setDragging(false);
   };
 
-  const handleDoubleClick = () => { if (hovered) { onPlotCourse(hovered); setFollowShip(true); } };
+  const handleDoubleClick = () => { if (hovered) { actions.plotCourse(hovered); setFollowShip(true); } };
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -281,7 +266,6 @@ export default function StarMap({ stars, factions, ship, selectedStarId, objecti
     setCamera(c => ({ ...c, zoom: Math.max(0.8, Math.min(6, c.zoom * factor)) }));
   };
 
-  // Touch
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) { setDragging(true); setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY }); }
   };

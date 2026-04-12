@@ -1,9 +1,10 @@
 // Game state — real-time travel, docking, encounters, objective
+// Anti-softlock: distress beacon when adrift, scavengeable debris near derelict stars
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
-import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
-import { Encounter, EncounterOutcome, checkForEncounter, resolveEncounter } from './encounters';
+import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
+import { Encounter, checkForEncounter, resolveEncounter } from './encounters';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter';
@@ -41,20 +42,23 @@ export interface GameState {
   lastEncounterTick: number;
   log: string[];
   keysDown: Set<string>;
+  // Anti-softlock
+  distressBeaconCooldown: boolean;
+  beaconTickSent: number;
+  // Scavenging
+  nearbyDebris: boolean;
 }
 
 const DEFAULT_SEED = 42;
+const BEACON_RESPONSE_TICKS = 360; // ~6 seconds at 60fps
 
 function createObjective(stars: StarSystem[], rng: SeededRandom): GameObjective {
-  const farStars = stars.filter(s => {
-    const d = Math.hypot(s.x - 500, s.y - 500);
-    return d > 200;
-  });
+  const farStars = stars.filter(s => Math.hypot(s.x - 500, s.y - 500) > 200);
   const target = rng.pick(farStars.length > 0 ? farStars : stars);
   return {
     type: 'signal_source',
     targetStarId: target.id,
-    starsNeeded: 8, // reduced from 12 — fewer stars means faster reveal
+    starsNeeded: 8,
     revealed: false,
     completed: false,
   };
@@ -91,6 +95,9 @@ function createInitialState(seed: number): GameState {
       'Explore star systems to triangulate the source.',
     ],
     keysDown: new Set(),
+    distressBeaconCooldown: false,
+    beaconTickSent: -9999,
+    nearbyDebris: false,
   };
 }
 
@@ -116,17 +123,10 @@ export function useGameState() {
       const fuelCost = calcFuelCost(prev.ship.x, prev.ship.y, target.x, target.y);
 
       if (prev.player.fuel < fuelCost) {
-        return {
-          ...prev,
-          log: [...prev.log.slice(-20), `⚠ Insufficient fuel for ${target.name}. Need ${fuelCost}, have ${Math.round(prev.player.fuel)}.`],
-        };
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Insufficient fuel for ${target.name}. Need ${fuelCost}, have ${Math.round(prev.player.fuel)}.`] };
       }
 
-      const newShip = setCourse(
-        prev.ship.dockedAtStarId ? undock(prev.ship) : prev.ship,
-        target.x, target.y
-      );
-
+      const newShip = setCourse(prev.ship.dockedAtStarId ? undock(prev.ship) : prev.ship, target.x, target.y);
       return {
         ...prev,
         phase: 'galaxy',
@@ -138,11 +138,7 @@ export function useGameState() {
   }, []);
 
   const cancelAutopilot = useCallback(() => {
-    setState(prev => ({
-      ...prev,
-      ship: cancelCourse(prev.ship),
-      log: [...prev.log.slice(-20), 'Autopilot disengaged.'],
-    }));
+    setState(prev => ({ ...prev, ship: cancelCourse(prev.ship), log: [...prev.log.slice(-20), 'Autopilot disengaged.'] }));
   }, []);
 
   const dockAtNearestStar = useCallback(() => {
@@ -151,9 +147,7 @@ export function useGameState() {
       const star = prev.stars.find(s => s.id === prev.nearestStarId);
       if (!star) return prev;
       const dist = Math.hypot(star.x - prev.ship.x, star.y - prev.ship.y);
-      if (dist > DOCK_THRESHOLD_EXPORT) {
-        return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock.'] };
-      }
+      if (dist > DOCK_THRESHOLD_EXPORT) return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock.'] };
       return {
         ...prev,
         phase: 'docked',
@@ -198,29 +192,21 @@ export function useGameState() {
   }, []);
 
   const undockFromStar = useCallback(() => {
-    setState(prev => ({
-      ...prev,
-      phase: 'galaxy',
-      ship: undock(prev.ship),
-      log: [...prev.log.slice(-20), 'Departing. Engines online.'],
-    }));
+    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
   }, []);
 
   const resolveEncounterChoice = useCallback((choiceIndex: number) => {
     setState(prev => {
       if (!prev.encounter) return prev;
       const outcome = resolveEncounter(prev.encounter, choiceIndex, rngRef.current, prev.player.credits);
-
       const newFuel = Math.max(0, Math.min(prev.player.maxFuel, prev.player.fuel + outcome.fuelDelta));
       const newHull = Math.max(0, Math.min(prev.player.maxHull, prev.player.hull + outcome.hullDelta));
       const newCredits = Math.max(0, prev.player.credits + outcome.creditsDelta);
-
       const newFactions = outcome.factionId
         ? prev.factions.map(f => f.id === outcome.factionId
           ? { ...f, disposition: Math.max(-100, Math.min(100, f.disposition + outcome.dispositionDelta)) }
           : f)
         : prev.factions;
-
       return {
         ...prev,
         phase: 'galaxy' as GamePhase,
@@ -228,6 +214,44 @@ export function useGameState() {
         player: { ...prev.player, fuel: newFuel, hull: newHull, credits: newCredits },
         factions: newFactions,
         log: [...prev.log.slice(-20), outcome.text],
+      };
+    });
+  }, []);
+
+  // UQM-style distress beacon — when stranded with no fuel, call for help
+  const sendDistressBeacon = useCallback(() => {
+    setState(prev => {
+      if (prev.player.fuel > 0 || prev.distressBeaconCooldown) return prev;
+      return {
+        ...prev,
+        distressBeaconCooldown: true,
+        beaconTickSent: prev.tick,
+        log: [...prev.log.slice(-20), '📡 Distress beacon activated. Awaiting response...'],
+      };
+    });
+  }, []);
+
+  // Scavenge nearby debris for credits/fuel
+  const scavengeDebris = useCallback(() => {
+    setState(prev => {
+      if (!prev.nearbyDebris) return prev;
+      const rng = rngRef.current;
+      const fuelFound = rng.int(3, 12);
+      const creditsFound = rng.int(10, 50);
+      const hullDmg = rng.next() < 0.25 ? rng.int(3, 10) : 0;
+
+      return {
+        ...prev,
+        nearbyDebris: false,
+        player: {
+          ...prev.player,
+          fuel: Math.min(prev.player.maxFuel, prev.player.fuel + fuelFound),
+          credits: prev.player.credits + creditsFound,
+          hull: Math.max(1, prev.player.hull - hullDmg),
+        },
+        log: [...prev.log.slice(-20),
+          `Salvaged: +${fuelFound} fuel, +${creditsFound} CR.${hullDmg > 0 ? ` Hull scraped: -${hullDmg}.` : ''}`
+        ],
       };
     });
   }, []);
@@ -244,6 +268,8 @@ export function useGameState() {
       keysRef.current.add(e.key.toLowerCase());
       if (e.key === 'Escape') cancelAutopilot();
       if (e.key.toLowerCase() === 'e') dockAtNearestStar();
+      if (e.key.toLowerCase() === 'b') sendDistressBeacon();
+      if (e.key.toLowerCase() === 'f') scavengeDebris();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
@@ -254,7 +280,7 @@ export function useGameState() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [cancelAutopilot, dockAtNearestStar]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris]);
 
   // Game loop
   useEffect(() => {
@@ -288,16 +314,15 @@ export function useGameState() {
         let newObjective = prev.objective;
         let starsExplored = prev.player.starsExplored;
         let lastEncounterTick = prev.lastEncounterTick;
+        let beaconCooldown = prev.distressBeaconCooldown;
+        let beaconTickSent = prev.beaconTickSent;
 
         // Find nearest star
         let nearestId: string | null = null;
         let nearestDist = Infinity;
         for (const star of prev.stars) {
           const d = Math.hypot(star.x - newShip.x, star.y - newShip.y);
-          if (d < nearestDist) {
-            nearestDist = d;
-            nearestId = star.id;
-          }
+          if (d < nearestDist) { nearestDist = d; nearestId = star.id; }
         }
 
         // Mark stars explored when close
@@ -340,22 +365,40 @@ export function useGameState() {
               tick: newTick,
               lastEncounterTick,
               log: newLog,
+              distressBeaconCooldown: false,
+              beaconTickSent,
+              nearbyDebris: false,
             };
           }
         }
 
-        // Check for encounters — territory-based, with cooldown
-        const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
-        if (encounter) {
-          lastEncounterTick = newTick;
+        // Distress beacon response — after ~6 seconds, a rescue ship arrives
+        if (beaconCooldown && (newTick - beaconTickSent) > BEACON_RESPONSE_TICKS) {
+          const rescueFuel = 15;
+          newFuel = Math.min(prev.player.maxFuel, newFuel + rescueFuel);
+          beaconCooldown = false;
+          newLog = [...newLog.slice(-20), `🚀 Rescue vessel responds! Emergency fuel transfer: +${rescueFuel}. "Stay safe out there."`];
         }
+
+        // Check for nearby debris (scavengeable) near debris_field stars
+        let nearbyDebris = false;
+        if (nearestDist < 35) {
+          const ns = newStars.find(s => s.id === nearestId);
+          if (ns && (ns.encounterGroup === 'debris_field' || ns.encounterGroup === 'danger_zone')) {
+            nearbyDebris = true;
+          }
+        }
+
+        // Check for encounters
+        const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
+        if (encounter) lastEncounterTick = newTick;
 
         // Fuel warnings
         if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) {
           newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
         }
         if (newFuel <= 0 && prev.player.fuel > 0) {
-          newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift.'];
+          newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift. Press B for distress beacon.'];
         }
 
         return {
@@ -370,6 +413,9 @@ export function useGameState() {
           log: newLog,
           phase: encounter ? 'encounter' : newPhase,
           encounter: encounter ?? prev.encounter,
+          distressBeaconCooldown: beaconCooldown,
+          beaconTickSent,
+          nearbyDebris,
         };
       });
 
@@ -377,15 +423,12 @@ export function useGameState() {
     };
 
     animRef.current = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(animRef.current);
-      lastTimeRef.current = 0;
-    };
+    return () => { cancelAnimationFrame(animRef.current); lastTimeRef.current = 0; };
   }, [state.phase]);
 
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-    resolveEncounterChoice, newGame,
+    resolveEncounterChoice, sendDistressBeacon, scavengeDebris, newGame,
   };
 }
