@@ -1,10 +1,11 @@
-// Game state — real-time travel, docking, encounters, objective
+// Game state — real-time travel, docking, encounters, objective, planet scanning
 // Anti-softlock: distress beacon when adrift, scavengeable debris near derelict stars
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
 import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
 import { Encounter, checkForEncounter, resolveEncounter } from './encounters';
+import { Planet, generatePlanets, getMineralValue } from './planets';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter';
@@ -47,6 +48,9 @@ export interface GameState {
   beaconTickSent: number;
   // Scavenging
   nearbyDebris: boolean;
+  // Planet scanning — keyed by star ID
+  planetData: Record<string, Planet[]>;
+  showPlanetScanner: boolean;
 }
 
 const DEFAULT_SEED = 42;
