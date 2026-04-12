@@ -7,6 +7,7 @@ import GameHUD from '../components/GameHUD';
 import Minimap from '../components/Minimap';
 import EncounterOverlay from '../components/EncounterOverlay';
 import DockOverlay from '../components/DockOverlay';
+import PlanetScanner from '../components/PlanetScanner';
 
 function GameView() {
   const { state, actions } = useGame();
@@ -24,6 +25,7 @@ function GameView() {
 
   const dockedStar = state.ship.dockedAtStarId ? state.stars.find(s => s.id === state.ship.dockedAtStarId) ?? null : null;
   const dockedFaction = dockedStar?.factionId ? state.factions.find(f => f.id === dockedStar.factionId) ?? null : null;
+  const dockedPlanets = dockedStar && state.planetData[dockedStar.id] ? state.planetData[dockedStar.id] : [];
 
   return (
     <div className="w-full h-screen bg-background relative overflow-hidden">
@@ -36,14 +38,27 @@ function GameView() {
       </div>
 
       {state.phase === 'docked' && dockedStar && (
-        <DockOverlay
-          star={dockedStar}
-          faction={dockedFaction}
-          player={state.player}
-          onRefuel={actions.refuelAtStar}
-          onRepair={actions.repairAtStar}
-          onUndock={actions.undockFromStar}
-        />
+        <>
+          <DockOverlay
+            star={dockedStar}
+            faction={dockedFaction}
+            player={state.player}
+            onRefuel={actions.refuelAtStar}
+            onRepair={actions.repairAtStar}
+            onScanPlanets={actions.openPlanetScanner}
+            onUndock={actions.undockFromStar}
+          />
+          {state.showPlanetScanner && (
+            <PlanetScanner
+              planets={dockedPlanets}
+              starName={dockedStar.name}
+              playerCredits={state.player.credits}
+              onScanPlanet={actions.scanPlanet}
+              onMinePlanet={actions.minePlanet}
+              onClose={actions.closePlanetScanner}
+            />
+          )}
+        </>
       )}
       {state.phase === 'encounter' && state.encounter && (
         <EncounterOverlay

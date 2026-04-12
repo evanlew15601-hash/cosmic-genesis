@@ -1,5 +1,5 @@
 // Docking overlay — UQM starbase-style services at stars
-// Refuel, repair, trade, and get intel when docked
+// Refuel, repair, scan planets, and get intel when docked
 
 import { StarSystem, Faction, getStarColor } from '../game/galaxy';
 import { PlayerShip } from '../game/state';
@@ -10,12 +10,13 @@ interface DockOverlayProps {
   player: PlayerShip;
   onRefuel: () => void;
   onRepair: () => void;
+  onScanPlanets: () => void;
   onUndock: () => void;
 }
 
-export default function DockOverlay({ star, faction, player, onRefuel, onRepair, onUndock }: DockOverlayProps) {
-  const fuelCost = 2; // credits per fuel unit (UQM-style pricing)
-  const repairCost = 3; // credits per hull point
+export default function DockOverlay({ star, faction, player, onRefuel, onRepair, onScanPlanets, onUndock }: DockOverlayProps) {
+  const fuelCost = 2;
+  const repairCost = 3;
   const fuelNeeded = player.maxFuel - player.fuel;
   const hullNeeded = player.maxHull - player.hull;
   const fuelPrice = Math.ceil(fuelNeeded * fuelCost);
@@ -25,9 +26,8 @@ export default function DockOverlay({ star, faction, player, onRefuel, onRepair,
 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-auto">
-      {/* Dim background */}
       <div className="absolute inset-0 bg-background/70" />
-      
+
       <div className="relative hud-panel rounded-sm p-4 w-[320px] max-w-[90vw] animate-warp-in">
         {/* Star header */}
         <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-2">
@@ -50,15 +50,13 @@ export default function DockOverlay({ star, faction, player, onRefuel, onRepair,
           </div>
         )}
 
-        {/* Services — like UQM starbase */}
+        {/* Services */}
         <div className="space-y-2 mb-3">
           <button
             onClick={onRefuel}
             disabled={!canRefuel}
             className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${
-              canRefuel
-                ? 'border-primary/40 text-primary hover:bg-primary/10'
-                : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
+              canRefuel ? 'border-primary/40 text-primary hover:bg-primary/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
             }`}
           >
             <div className="flex justify-between">
@@ -74,9 +72,7 @@ export default function DockOverlay({ star, faction, player, onRefuel, onRepair,
             onClick={onRepair}
             disabled={!canRepair}
             className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${
-              canRepair
-                ? 'border-accent/40 text-accent hover:bg-accent/10'
-                : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
+              canRepair ? 'border-accent/40 text-accent hover:bg-accent/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
             }`}
           >
             <div className="flex justify-between">
@@ -87,6 +83,22 @@ export default function DockOverlay({ star, faction, player, onRefuel, onRepair,
               HULL: {Math.round(player.hull)}/{player.maxHull}
             </div>
           </button>
+
+          {/* Planet scanning */}
+          {star.planets > 0 && (
+            <button
+              onClick={onScanPlanets}
+              className="w-full text-left font-mono text-[11px] px-2 py-1.5 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 transition-all"
+            >
+              <div className="flex justify-between">
+                <span>▸ SCAN PLANETS ({star.planets} bodies)</span>
+                <span className="text-[9px] text-muted-foreground">MINE ORE</span>
+              </div>
+              <div className="text-[9px] text-muted-foreground mt-0.5">
+                Survey for mineral deposits and extract resources
+              </div>
+            </button>
+          )}
         </div>
 
         {/* Status */}

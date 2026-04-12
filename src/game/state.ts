@@ -1,10 +1,11 @@
-// Game state — real-time travel, docking, encounters, objective
+// Game state — real-time travel, docking, encounters, objective, planet scanning
 // Anti-softlock: distress beacon when adrift, scavengeable debris near derelict stars
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
 import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
 import { Encounter, checkForEncounter, resolveEncounter } from './encounters';
+import { Planet, generatePlanets, getMineralValue } from './planets';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter';
@@ -47,6 +48,9 @@ export interface GameState {
   beaconTickSent: number;
   // Scavenging
   nearbyDebris: boolean;
+  // Planet scanning — keyed by star ID
+  planetData: Record<string, Planet[]>;
+  showPlanetScanner: boolean;
 }
 
 const DEFAULT_SEED = 42;
@@ -98,6 +102,8 @@ function createInitialState(seed: number): GameState {
     distressBeaconCooldown: false,
     beaconTickSent: -9999,
     nearbyDebris: false,
+    planetData: {},
+    showPlanetScanner: false,
   };
 }
 
@@ -251,6 +257,86 @@ export function useGameState() {
         },
         log: [...prev.log.slice(-20),
           `Salvaged: +${fuelFound} fuel, +${creditsFound} CR.${hullDmg > 0 ? ` Hull scraped: -${hullDmg}.` : ''}`
+        ],
+      };
+    });
+  }, []);
+
+  // Open/close planet scanner
+  const openPlanetScanner = useCallback(() => {
+    setState(prev => {
+      if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
+      const starId = prev.ship.dockedAtStarId;
+      const star = prev.stars.find(s => s.id === starId);
+      if (!star) return prev;
+      // Generate planets lazily if not yet generated
+      if (!prev.planetData[starId]) {
+        const planets = generatePlanets(starId, star.name, star.starClass, star.planets, star.resources, prev.seed + starId.charCodeAt(5));
+        return { ...prev, planetData: { ...prev.planetData, [starId]: planets }, showPlanetScanner: true };
+      }
+      return { ...prev, showPlanetScanner: true };
+    });
+  }, []);
+
+  const closePlanetScanner = useCallback(() => {
+    setState(prev => ({ ...prev, showPlanetScanner: false }));
+  }, []);
+
+  // Scan a planet to reveal its deposits
+  const scanPlanet = useCallback((planetId: string) => {
+    setState(prev => {
+      const starId = prev.ship.dockedAtStarId;
+      if (!starId || !prev.planetData[starId]) return prev;
+      const planets = prev.planetData[starId].map(p =>
+        p.id === planetId ? { ...p, scanned: true } : p
+      );
+      return {
+        ...prev,
+        planetData: { ...prev.planetData, [starId]: planets },
+        log: [...prev.log.slice(-20), `Orbital scan complete: ${planets.find(p => p.id === planetId)?.name}.`],
+      };
+    });
+  }, []);
+
+  // Mine a mineral deposit from a planet
+  const minePlanet = useCallback((planetId: string, mineralIndex: number) => {
+    setState(prev => {
+      const starId = prev.ship.dockedAtStarId;
+      if (!starId || !prev.planetData[starId]) return prev;
+
+      const planets = prev.planetData[starId];
+      const planet = planets.find(p => p.id === planetId);
+      if (!planet || !planet.scanned) return prev;
+
+      const deposit = planet.deposits[mineralIndex];
+      if (!deposit || deposit.quantity <= deposit.mined) return prev;
+
+      const rng = rngRef.current;
+      const mineAmount = Math.min(deposit.quantity - deposit.mined, rng.int(1, 3));
+      const credits = mineAmount * getMineralValue(deposit.type);
+      const tookDamage = rng.next() < deposit.danger;
+      const hullDmg = tookDamage ? rng.int(3, 12) : 0;
+
+      const updatedPlanets = planets.map(p => {
+        if (p.id !== planetId) return p;
+        return {
+          ...p,
+          deposits: p.deposits.map((d, i) =>
+            i === mineralIndex ? { ...d, mined: d.mined + mineAmount } : d
+          ),
+        };
+      });
+
+      return {
+        ...prev,
+        planetData: { ...prev.planetData, [starId]: updatedPlanets },
+        player: {
+          ...prev.player,
+          credits: prev.player.credits + credits,
+          hull: Math.max(1, prev.player.hull - hullDmg),
+        },
+        log: [...prev.log.slice(-20),
+          `Mined ${mineAmount} ${deposit.type}: +${credits} CR.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`
         ],
       };
     });
@@ -429,6 +515,8 @@ export function useGameState() {
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-    resolveEncounterChoice, sendDistressBeacon, scavengeDebris, newGame,
+    resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
+    openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    newGame,
   };
 }
