@@ -16,6 +16,10 @@ interface GameActions {
   resolveEncounterChoice: (index: number) => void;
   sendDistressBeacon: () => void;
   scavengeDebris: () => void;
+  openPlanetScanner: () => void;
+  closePlanetScanner: () => void;
+  scanPlanet: (planetId: string) => void;
+  minePlanet: (planetId: string, mineralIndex: number) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -30,7 +34,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-    resolveEncounterChoice, sendDistressBeacon, scavengeDebris, newGame,
+    resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
+    openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    newGame,
   } = useGameState();
 
   return (
@@ -39,7 +45,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       actions: {
         setPhase, selectStar, plotCourse, cancelAutopilot,
         dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-        resolveEncounterChoice, sendDistressBeacon, scavengeDebris, newGame,
+        resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
+        openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+        newGame,
       },
     }}>
       {children}

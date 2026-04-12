@@ -515,6 +515,8 @@ export function useGameState() {
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-    resolveEncounterChoice, sendDistressBeacon, scavengeDebris, newGame,
+    resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
+    openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    newGame,
   };
 }
