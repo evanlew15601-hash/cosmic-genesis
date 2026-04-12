@@ -102,6 +102,8 @@ function createInitialState(seed: number): GameState {
     distressBeaconCooldown: false,
     beaconTickSent: -9999,
     nearbyDebris: false,
+    planetData: {},
+    showPlanetScanner: false,
   };
 }
 
