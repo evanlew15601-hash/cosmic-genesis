@@ -1,14 +1,15 @@
 // Game state — real-time travel, docking, encounters, objective, planet scanning
-// Anti-softlock: distress beacon when adrift, scavengeable debris near derelict stars
+// Crew, modules, game over. Anti-softlock: distress beacon when adrift.
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
 import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
 import { Encounter, checkForEncounter, resolveEncounter } from './encounters';
 import { Planet, generatePlanets, getMineralValue } from './planets';
+import { CrewMember, ShipModule, getModuleCatalog, getCrewHireCost, getAvailableCrewName, getModuleEffect, getCrewBonus } from './crew';
 import { SeededRandom } from '../engine/random';
 
-export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter';
+export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'game_over';
 
 export interface PlayerShip {
   fuel: number;
@@ -18,6 +19,8 @@ export interface PlayerShip {
   credits: number;
   cargo: { name: string; quantity: number }[];
   starsExplored: number;
+  crew: CrewMember[];
+  modules: ShipModule[];
 }
 
 export interface GameObjective {
@@ -43,29 +46,20 @@ export interface GameState {
   lastEncounterTick: number;
   log: string[];
   keysDown: Set<string>;
-  // Anti-softlock
   distressBeaconCooldown: boolean;
   beaconTickSent: number;
-  // Scavenging
   nearbyDebris: boolean;
-  // Planet scanning — keyed by star ID
   planetData: Record<string, Planet[]>;
   showPlanetScanner: boolean;
 }
 
 const DEFAULT_SEED = 42;
-const BEACON_RESPONSE_TICKS = 360; // ~6 seconds at 60fps
+const BEACON_RESPONSE_TICKS = 360;
 
 function createObjective(stars: StarSystem[], rng: SeededRandom): GameObjective {
   const farStars = stars.filter(s => Math.hypot(s.x - 500, s.y - 500) > 200);
   const target = rng.pick(farStars.length > 0 ? farStars : stars);
-  return {
-    type: 'signal_source',
-    targetStarId: target.id,
-    starsNeeded: 8,
-    revealed: false,
-    completed: false,
-  };
+  return { type: 'signal_source', targetStarId: target.id, starsNeeded: 8, revealed: false, completed: false };
 }
 
 function createInitialState(seed: number): GameState {
@@ -86,6 +80,8 @@ function createInitialState(seed: number): GameState {
       credits: 200,
       cargo: [],
       starsExplored: stars.filter(s => s.explored).length,
+      crew: [{ role: 'pilot', name: 'Kira Voss', skill: 0.5 }],
+      modules: [],
     },
     ship: createShipPhysics(startStar.x, startStar.y),
     nearestStarId: startStar.id,
@@ -127,19 +123,11 @@ export function useGameState() {
       const target = prev.stars.find(s => s.id === starId);
       if (!target) return prev;
       const fuelCost = calcFuelCost(prev.ship.x, prev.ship.y, target.x, target.y);
-
       if (prev.player.fuel < fuelCost) {
         return { ...prev, log: [...prev.log.slice(-20), `⚠ Insufficient fuel for ${target.name}. Need ${fuelCost}, have ${Math.round(prev.player.fuel)}.`] };
       }
-
       const newShip = setCourse(prev.ship.dockedAtStarId ? undock(prev.ship) : prev.ship, target.x, target.y);
-      return {
-        ...prev,
-        phase: 'galaxy',
-        ship: newShip,
-        selectedStarId: starId,
-        log: [...prev.log.slice(-20), `Course set: ${target.name}. Fuel cost: ${fuelCost}.`],
-      };
+      return { ...prev, phase: 'galaxy', ship: newShip, selectedStarId: starId, log: [...prev.log.slice(-20), `Course set: ${target.name}. Fuel cost: ${fuelCost}.`] };
     });
   }, []);
 
@@ -154,18 +142,28 @@ export function useGameState() {
       if (!star) return prev;
       const dist = Math.hypot(star.x - prev.ship.x, star.y - prev.ship.y);
       if (dist > DOCK_THRESHOLD_EXPORT) return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock.'] };
+
+      // Medic crew heals hull when docking (UQM crew bonus)
+      const medicBonus = getCrewBonus(prev.player.crew, 'medic');
+      const healAmount = Math.round(medicBonus * 10);
+      const newHull = Math.min(prev.player.maxHull, prev.player.hull + healAmount);
+      const healLog = healAmount > 0 ? ` Medic restores +${healAmount} hull.` : '';
+
       return {
         ...prev,
         phase: 'docked',
         ship: dockAtStar(prev.ship, star.id),
-        log: [...prev.log.slice(-20), `Docked at ${star.name}.`],
+        player: { ...prev.player, hull: newHull },
+        log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`],
       };
     });
   }, []);
 
   const refuelAtStar = useCallback(() => {
     setState(prev => {
-      const fuelNeeded = prev.player.maxFuel - prev.player.fuel;
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxFuel = prev.player.maxFuel + (modEffects.fuelBonus ?? 0);
+      const fuelNeeded = effectiveMaxFuel - prev.player.fuel;
       if (fuelNeeded <= 0) return prev;
       const costPerUnit = 2;
       const affordable = Math.floor(prev.player.credits / costPerUnit);
@@ -182,7 +180,9 @@ export function useGameState() {
 
   const repairAtStar = useCallback(() => {
     setState(prev => {
-      const hullNeeded = prev.player.maxHull - prev.player.hull;
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+      const hullNeeded = effectiveMaxHull - prev.player.hull;
       if (hullNeeded <= 0) return prev;
       const costPerUnit = 3;
       const affordable = Math.floor(prev.player.credits / costPerUnit);
@@ -198,21 +198,38 @@ export function useGameState() {
   }, []);
 
   const undockFromStar = useCallback(() => {
-    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
+    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), showPlanetScanner: false, log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
   }, []);
 
   const resolveEncounterChoice = useCallback((choiceIndex: number) => {
     setState(prev => {
       if (!prev.encounter) return prev;
-      const outcome = resolveEncounter(prev.encounter, choiceIndex, rngRef.current, prev.player.credits);
-      const newFuel = Math.max(0, Math.min(prev.player.maxFuel, prev.player.fuel + outcome.fuelDelta));
-      const newHull = Math.max(0, Math.min(prev.player.maxHull, prev.player.hull + outcome.hullDelta));
+      const gunnerBonus = getCrewBonus(prev.player.crew, 'gunner');
+      const outcome = resolveEncounter(prev.encounter, choiceIndex, rngRef.current, prev.player.credits, gunnerBonus);
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxFuel = prev.player.maxFuel + (modEffects.fuelBonus ?? 0);
+      const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+      const newFuel = Math.max(0, Math.min(effectiveMaxFuel, prev.player.fuel + outcome.fuelDelta));
+      const newHull = Math.max(0, Math.min(effectiveMaxHull, prev.player.hull + outcome.hullDelta));
       const newCredits = Math.max(0, prev.player.credits + outcome.creditsDelta);
       const newFactions = outcome.factionId
         ? prev.factions.map(f => f.id === outcome.factionId
           ? { ...f, disposition: Math.max(-100, Math.min(100, f.disposition + outcome.dispositionDelta)) }
           : f)
         : prev.factions;
+
+      // Game over check
+      if (newHull <= 0) {
+        return {
+          ...prev,
+          phase: 'game_over' as GamePhase,
+          encounter: null,
+          player: { ...prev.player, fuel: newFuel, hull: 0, credits: newCredits },
+          factions: newFactions,
+          log: [...prev.log.slice(-20), outcome.text, '💀 Hull breach. All hands lost.'],
+        };
+      }
+
       return {
         ...prev,
         phase: 'galaxy' as GamePhase,
@@ -224,28 +241,21 @@ export function useGameState() {
     });
   }, []);
 
-  // UQM-style distress beacon — when stranded with no fuel, call for help
   const sendDistressBeacon = useCallback(() => {
     setState(prev => {
       if (prev.player.fuel > 0 || prev.distressBeaconCooldown) return prev;
-      return {
-        ...prev,
-        distressBeaconCooldown: true,
-        beaconTickSent: prev.tick,
-        log: [...prev.log.slice(-20), '📡 Distress beacon activated. Awaiting response...'],
-      };
+      return { ...prev, distressBeaconCooldown: true, beaconTickSent: prev.tick, log: [...prev.log.slice(-20), '📡 Distress beacon activated. Awaiting response...'] };
     });
   }, []);
 
-  // Scavenge nearby debris for credits/fuel
   const scavengeDebris = useCallback(() => {
     setState(prev => {
       if (!prev.nearbyDebris) return prev;
       const rng = rngRef.current;
+      const sciBonus = getCrewBonus(prev.player.crew, 'scientist');
       const fuelFound = rng.int(3, 12);
-      const creditsFound = rng.int(10, 50);
+      const creditsFound = rng.int(10, 50) + Math.round(sciBonus * 20);
       const hullDmg = rng.next() < 0.25 ? rng.int(3, 10) : 0;
-
       return {
         ...prev,
         nearbyDebris: false,
@@ -255,21 +265,17 @@ export function useGameState() {
           credits: prev.player.credits + creditsFound,
           hull: Math.max(1, prev.player.hull - hullDmg),
         },
-        log: [...prev.log.slice(-20),
-          `Salvaged: +${fuelFound} fuel, +${creditsFound} CR.${hullDmg > 0 ? ` Hull scraped: -${hullDmg}.` : ''}`
-        ],
+        log: [...prev.log.slice(-20), `Salvaged: +${fuelFound} fuel, +${creditsFound} CR.${hullDmg > 0 ? ` Hull scraped: -${hullDmg}.` : ''}`],
       };
     });
   }, []);
 
-  // Open/close planet scanner
   const openPlanetScanner = useCallback(() => {
     setState(prev => {
       if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
       const starId = prev.ship.dockedAtStarId;
       const star = prev.stars.find(s => s.id === starId);
       if (!star) return prev;
-      // Generate planets lazily if not yet generated
       if (!prev.planetData[starId]) {
         const planets = generatePlanets(starId, star.name, star.starClass, star.planets, star.resources, prev.seed + starId.charCodeAt(5));
         return { ...prev, planetData: { ...prev.planetData, [starId]: planets }, showPlanetScanner: true };
@@ -282,62 +288,104 @@ export function useGameState() {
     setState(prev => ({ ...prev, showPlanetScanner: false }));
   }, []);
 
-  // Scan a planet to reveal its deposits
   const scanPlanet = useCallback((planetId: string) => {
     setState(prev => {
       const starId = prev.ship.dockedAtStarId;
       if (!starId || !prev.planetData[starId]) return prev;
-      const planets = prev.planetData[starId].map(p =>
-        p.id === planetId ? { ...p, scanned: true } : p
-      );
-      return {
-        ...prev,
-        planetData: { ...prev.planetData, [starId]: planets },
-        log: [...prev.log.slice(-20), `Orbital scan complete: ${planets.find(p => p.id === planetId)?.name}.`],
-      };
+      const planets = prev.planetData[starId].map(p => p.id === planetId ? { ...p, scanned: true } : p);
+      return { ...prev, planetData: { ...prev.planetData, [starId]: planets }, log: [...prev.log.slice(-20), `Orbital scan complete: ${planets.find(p => p.id === planetId)?.name}.`] };
     });
   }, []);
 
-  // Mine a mineral deposit from a planet
   const minePlanet = useCallback((planetId: string, mineralIndex: number) => {
     setState(prev => {
       const starId = prev.ship.dockedAtStarId;
       if (!starId || !prev.planetData[starId]) return prev;
-
       const planets = prev.planetData[starId];
       const planet = planets.find(p => p.id === planetId);
       if (!planet || !planet.scanned) return prev;
-
       const deposit = planet.deposits[mineralIndex];
       if (!deposit || deposit.quantity <= deposit.mined) return prev;
 
       const rng = rngRef.current;
-      const mineAmount = Math.min(deposit.quantity - deposit.mined, rng.int(1, 3));
-      const credits = mineAmount * getMineralValue(deposit.type);
+      const modEffects = getModuleEffect(prev.player.modules);
+      const yieldMult = modEffects.miningYield ?? 1;
+      const sciBonus = getCrewBonus(prev.player.crew, 'scientist');
+      const mineAmount = Math.min(deposit.quantity - deposit.mined, Math.ceil(rng.int(1, 3) * yieldMult));
+      const credits = Math.round(mineAmount * getMineralValue(deposit.type) * (1 + sciBonus * 0.3));
       const tookDamage = rng.next() < deposit.danger;
       const hullDmg = tookDamage ? rng.int(3, 12) : 0;
+      const newHull = Math.max(0, prev.player.hull - hullDmg);
 
       const updatedPlanets = planets.map(p => {
         if (p.id !== planetId) return p;
-        return {
-          ...p,
-          deposits: p.deposits.map((d, i) =>
-            i === mineralIndex ? { ...d, mined: d.mined + mineAmount } : d
-          ),
-        };
+        return { ...p, deposits: p.deposits.map((d, i) => i === mineralIndex ? { ...d, mined: d.mined + mineAmount } : d) };
       });
+
+      if (newHull <= 0) {
+        return {
+          ...prev,
+          phase: 'game_over' as GamePhase,
+          planetData: { ...prev.planetData, [starId]: updatedPlanets },
+          player: { ...prev.player, credits: prev.player.credits + credits, hull: 0 },
+          showPlanetScanner: false,
+          log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
+        };
+      }
 
       return {
         ...prev,
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
-        player: {
-          ...prev.player,
-          credits: prev.player.credits + credits,
-          hull: Math.max(1, prev.player.hull - hullDmg),
-        },
-        log: [...prev.log.slice(-20),
-          `Mined ${mineAmount} ${deposit.type}: +${credits} CR.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`
-        ],
+        player: { ...prev.player, credits: prev.player.credits + credits, hull: newHull },
+        log: [...prev.log.slice(-20), `Mined ${mineAmount} ${deposit.type}: +${credits} CR.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`],
+      };
+    });
+  }, []);
+
+  // Hire crew at docked station
+  const hireCrew = useCallback((role: CrewMember['role']) => {
+    setState(prev => {
+      if (prev.phase !== 'docked') return prev;
+      if (prev.player.crew.length >= 5) return { ...prev, log: [...prev.log.slice(-20), 'Crew quarters full.'] };
+      if (prev.player.crew.some(c => c.role === role)) return { ...prev, log: [...prev.log.slice(-20), `Already have a ${role}.`] };
+      const cost = getCrewHireCost(role);
+      if (prev.player.credits < cost) return { ...prev, log: [...prev.log.slice(-20), 'Insufficient credits.'] };
+      const name = getAvailableCrewName(role, prev.player.crew);
+      if (!name) return prev;
+      const newCrew: CrewMember = { role, name, skill: 0.4 + rngRef.current.range(0, 0.4) };
+      return {
+        ...prev,
+        player: { ...prev.player, credits: prev.player.credits - cost, crew: [...prev.player.crew, newCrew] },
+        log: [...prev.log.slice(-20), `${name} (${role}) joins the crew. -${cost} CR.`],
+      };
+    });
+  }, []);
+
+  // Buy and install a ship module
+  const buyModule = useCallback((moduleId: string) => {
+    setState(prev => {
+      if (prev.phase !== 'docked') return prev;
+      const catalog = getModuleCatalog();
+      const mod = catalog.find(m => m.id === moduleId);
+      if (!mod) return prev;
+      if (prev.player.modules.some(m => m.id === moduleId)) return { ...prev, log: [...prev.log.slice(-20), 'Module already installed.'] };
+      // Check for same-type lower tier and replace
+      const sameType = prev.player.modules.filter(m => m.type === mod.type);
+      if (sameType.some(m => m.tier >= mod.tier)) return { ...prev, log: [...prev.log.slice(-20), 'Better module already installed.'] };
+      if (prev.player.credits < mod.cost) return { ...prev, log: [...prev.log.slice(-20), 'Insufficient credits.'] };
+
+      const newModules = prev.player.modules.filter(m => m.type !== mod.type);
+      newModules.push({ ...mod, installed: true });
+
+      // Apply hull/fuel bonuses immediately
+      const effects = getModuleEffect(newModules);
+      const newMaxHull = 100 + (effects.hullBonus ?? 0);
+      const newMaxFuel = 100 + (effects.fuelBonus ?? 0);
+
+      return {
+        ...prev,
+        player: { ...prev.player, credits: prev.player.credits - mod.cost, modules: newModules, maxHull: newMaxHull, maxFuel: newMaxFuel },
+        log: [...prev.log.slice(-20), `Installed ${mod.name}. -${mod.cost} CR.`],
       };
     });
   }, []);
@@ -357,15 +405,10 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'b') sendDistressBeacon();
       if (e.key.toLowerCase() === 'f') scavengeDebris();
     };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase());
-    };
+    const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
+    return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
   }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris]);
 
   // Game loop
@@ -380,7 +423,6 @@ export function useGameState() {
 
       setState(prev => {
         if (prev.phase !== 'galaxy') return prev;
-
         const keys = keysRef.current;
         const thrustInput = keys.has('w') || keys.has('arrowup');
         const leftInput = keys.has('a') || keys.has('arrowleft');
@@ -388,11 +430,14 @@ export function useGameState() {
         const turnInput = (rightInput ? 1 : 0) - (leftInput ? 1 : 0);
 
         const { ship: newShip, fuelUsed, arrived } = tickShipPhysics(
-          prev.ship, dt, prev.player.fuel,
-          thrustInput || prev.ship.autopilot, turnInput
+          prev.ship, dt, prev.player.fuel, thrustInput || prev.ship.autopilot, turnInput
         );
 
-        let newFuel = Math.max(0, prev.player.fuel - fuelUsed);
+        // Engineer crew reduces fuel consumption
+        const engBonus = getCrewBonus(prev.player.crew, 'engineer');
+        const adjustedFuelUsed = fuelUsed * (1 - engBonus * 0.3);
+
+        let newFuel = Math.max(0, prev.player.fuel - adjustedFuelUsed);
         let newLog = prev.log;
         let newStars = prev.stars;
         const newTick = prev.tick + 1;
@@ -403,7 +448,6 @@ export function useGameState() {
         let beaconCooldown = prev.distressBeaconCooldown;
         let beaconTickSent = prev.beaconTickSent;
 
-        // Find nearest star
         let nearestId: string | null = null;
         let nearestDist = Infinity;
         for (const star of prev.stars) {
@@ -411,7 +455,6 @@ export function useGameState() {
           if (d < nearestDist) { nearestDist = d; nearestId = star.id; }
         }
 
-        // Mark stars explored when close
         if (nearestDist < DOCK_THRESHOLD_EXPORT) {
           const ns = prev.stars.find(s => s.id === nearestId);
           if (ns && !ns.explored) {
@@ -419,15 +462,11 @@ export function useGameState() {
             starsExplored++;
             const faction = ns.factionId ? prev.factions.find(f => f.id === ns.factionId) : null;
             newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}.${faction ? ' ' + faction.name + '.' : ''} [${starsExplored}/${newObjective.starsNeeded}]`];
-
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
-              if (targetStar) {
-                newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: ${targetStar.name}. Set course.`];
-              }
+              if (targetStar) newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: ${targetStar.name}. Set course.`];
             }
-
             if (nearestId === newObjective.targetStarId && newObjective.revealed) {
               newObjective = { ...newObjective, completed: true };
               newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE FOUND. Mission complete.`];
@@ -435,22 +474,25 @@ export function useGameState() {
           }
         }
 
-        // Auto-dock on autopilot arrival
         if (arrived && nearestId && nearestDist < DOCK_THRESHOLD_EXPORT) {
           const arrStar = prev.stars.find(s => s.id === nearestId);
           if (arrStar) {
             newLog = [...newLog.slice(-20), `Arrived at ${arrStar.name}. Docking.`];
+            const medicBonus = getCrewBonus(prev.player.crew, 'medic');
+            const healAmount = Math.round(medicBonus * 10);
+            const modEffects = getModuleEffect(prev.player.modules);
+            const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
             return {
               ...prev,
               phase: 'docked' as GamePhase,
               ship: dockAtStar(newShip, nearestId),
               stars: newStars,
               nearestStarId: nearestId,
-              player: { ...prev.player, fuel: newFuel, starsExplored },
+              player: { ...prev.player, fuel: newFuel, starsExplored, hull: Math.min(effectiveMaxHull, prev.player.hull + healAmount) },
               objective: newObjective,
               tick: newTick,
               lastEncounterTick,
-              log: newLog,
+              log: healAmount > 0 ? [...newLog, `Medic restores +${healAmount} hull.`] : newLog,
               distressBeaconCooldown: false,
               beaconTickSent,
               nearbyDebris: false,
@@ -458,7 +500,6 @@ export function useGameState() {
           }
         }
 
-        // Distress beacon response — after ~6 seconds, a rescue ship arrives
         if (beaconCooldown && (newTick - beaconTickSent) > BEACON_RESPONSE_TICKS) {
           const rescueFuel = 15;
           newFuel = Math.min(prev.player.maxFuel, newFuel + rescueFuel);
@@ -466,26 +507,17 @@ export function useGameState() {
           newLog = [...newLog.slice(-20), `🚀 Rescue vessel responds! Emergency fuel transfer: +${rescueFuel}. "Stay safe out there."`];
         }
 
-        // Check for nearby debris (scavengeable) near debris_field stars
         let nearbyDebris = false;
         if (nearestDist < 35) {
           const ns = newStars.find(s => s.id === nearestId);
-          if (ns && (ns.encounterGroup === 'debris_field' || ns.encounterGroup === 'danger_zone')) {
-            nearbyDebris = true;
-          }
+          if (ns && (ns.encounterGroup === 'debris_field' || ns.encounterGroup === 'danger_zone')) nearbyDebris = true;
         }
 
-        // Check for encounters
         const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
         if (encounter) lastEncounterTick = newTick;
 
-        // Fuel warnings
-        if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) {
-          newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
-        }
-        if (newFuel <= 0 && prev.player.fuel > 0) {
-          newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift. Press B for distress beacon.'];
-        }
+        if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
+        if (newFuel <= 0 && prev.player.fuel > 0) newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift. Press B for distress beacon.'];
 
         return {
           ...prev,
@@ -517,6 +549,7 @@ export function useGameState() {
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
     resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
     openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    hireCrew, buyModule,
     newGame,
   };
 }

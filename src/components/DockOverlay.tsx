@@ -1,40 +1,48 @@
-// Docking overlay — UQM starbase-style services at stars
-// Refuel, repair, scan planets, and get intel when docked
+// Docking overlay — UQM starbase-style with crew hiring, modules, faction dialogue
+// Uses GameContext directly (no prop drilling)
 
-import { StarSystem, Faction, getStarColor } from '../game/galaxy';
-import { PlayerShip } from '../game/state';
+import { useGame } from '../game/GameContext';
+import { getStarColor } from '../game/galaxy';
+import { getFactionDialogue } from '../game/dialogue';
+import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROLES } from '../game/crew';
+import { getModuleEffect } from '../game/crew';
+import { useState } from 'react';
 
-interface DockOverlayProps {
-  star: StarSystem;
-  faction: Faction | null;
-  player: PlayerShip;
-  onRefuel: () => void;
-  onRepair: () => void;
-  onScanPlanets: () => void;
-  onUndock: () => void;
-}
+type DockTab = 'services' | 'crew' | 'modules';
 
-export default function DockOverlay({ star, faction, player, onRefuel, onRepair, onScanPlanets, onUndock }: DockOverlayProps) {
+export default function DockOverlay() {
+  const { state, actions } = useGame();
+  const [tab, setTab] = useState<DockTab>('services');
+
+  const star = state.ship.dockedAtStarId ? state.stars.find(s => s.id === state.ship.dockedAtStarId) ?? null : null;
+  if (!star) return null;
+
+  const faction = star.factionId ? state.factions.find(f => f.id === star.factionId) ?? null : null;
+  const { player } = state;
+  const modEffects = getModuleEffect(player.modules);
+  const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
+  const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
+
   const fuelCost = 2;
   const repairCost = 3;
-  const fuelNeeded = player.maxFuel - player.fuel;
-  const hullNeeded = player.maxHull - player.hull;
+  const fuelNeeded = effectiveMaxFuel - player.fuel;
+  const hullNeeded = effectiveMaxHull - player.hull;
   const fuelPrice = Math.ceil(fuelNeeded * fuelCost);
   const repairPrice = Math.ceil(hullNeeded * repairCost);
   const canRefuel = fuelNeeded > 0 && player.credits >= fuelCost;
   const canRepair = hullNeeded > 0 && player.credits >= repairCost;
 
+  // Faction dialogue
+  const dialogue = faction ? getFactionDialogue(faction, state.tick) : null;
+
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-background/70" />
 
-      <div className="relative hud-panel rounded-sm p-4 w-[320px] max-w-[90vw] animate-warp-in">
+      <div className="relative hud-panel rounded-sm p-4 w-[380px] max-w-[90vw] max-h-[85vh] overflow-y-auto animate-warp-in">
         {/* Star header */}
-        <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-2">
-          <div
-            className="w-3 h-3 rounded-full"
-            style={{ backgroundColor: getStarColor(star.starClass), boxShadow: `0 0 8px ${getStarColor(star.starClass)}` }}
-          />
+        <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-2">
+          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getStarColor(star.starClass), boxShadow: `0 0 8px ${getStarColor(star.starClass)}` }} />
           <div>
             <h2 className="font-display text-sm tracking-widest text-foreground">{star.name}</h2>
             <p className="font-mono text-[9px] text-muted-foreground">
@@ -43,74 +51,135 @@ export default function DockOverlay({ star, faction, player, onRefuel, onRepair,
           </div>
         </div>
 
-        {/* Faction */}
-        {faction && (
-          <div className="mb-3 font-mono text-[10px]" style={{ color: `hsl(${faction.color})` }}>
-            {faction.name} territory — disposition: {faction.disposition > 20 ? 'FRIENDLY' : faction.disposition < -20 ? 'HOSTILE' : 'NEUTRAL'}
+        {/* Faction dialogue — UQM-style greeting */}
+        {dialogue && (
+          <div className="mb-3 px-2 py-1.5 border-l-2" style={{ borderColor: `hsl(${faction!.color})` }}>
+            <p className="font-mono text-[8px] tracking-widest mb-0.5" style={{ color: `hsl(${faction!.color})` }}>
+              {dialogue.speaker}
+            </p>
+            <p className="font-body text-[11px] text-foreground/80 italic leading-relaxed">
+              "{dialogue.text}"
+            </p>
           </div>
         )}
 
-        {/* Services */}
-        <div className="space-y-2 mb-3">
-          <button
-            onClick={onRefuel}
-            disabled={!canRefuel}
-            className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${
-              canRefuel ? 'border-primary/40 text-primary hover:bg-primary/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
-            }`}
-          >
-            <div className="flex justify-between">
-              <span>▸ REFUEL ({Math.round(fuelNeeded)} units needed)</span>
-              <span>{fuelPrice} CR</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground mt-0.5">
-              FUEL: {Math.round(player.fuel)}/{player.maxFuel}
-            </div>
-          </button>
-
-          <button
-            onClick={onRepair}
-            disabled={!canRepair}
-            className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${
-              canRepair ? 'border-accent/40 text-accent hover:bg-accent/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'
-            }`}
-          >
-            <div className="flex justify-between">
-              <span>▸ REPAIR HULL ({Math.round(hullNeeded)} pts needed)</span>
-              <span>{repairPrice} CR</span>
-            </div>
-            <div className="text-[9px] text-muted-foreground mt-0.5">
-              HULL: {Math.round(player.hull)}/{player.maxHull}
-            </div>
-          </button>
-
-          {/* Planet scanning */}
-          {star.planets > 0 && (
+        {/* Tab bar */}
+        <div className="flex gap-1 mb-3">
+          {(['services', 'crew', 'modules'] as DockTab[]).map(t => (
             <button
-              onClick={onScanPlanets}
-              className="w-full text-left font-mono text-[11px] px-2 py-1.5 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 transition-all"
+              key={t}
+              onClick={() => setTab(t)}
+              className={`font-display text-[9px] tracking-widest px-3 py-1 border transition-all ${
+                tab === t ? 'border-primary/50 text-primary bg-primary/5' : 'border-border/30 text-muted-foreground hover:text-foreground'
+              }`}
             >
-              <div className="flex justify-between">
-                <span>▸ SCAN PLANETS ({star.planets} bodies)</span>
-                <span className="text-[9px] text-muted-foreground">MINE ORE</span>
-              </div>
-              <div className="text-[9px] text-muted-foreground mt-0.5">
-                Survey for mineral deposits and extract resources
-              </div>
+              {t.toUpperCase()}
             </button>
-          )}
+          ))}
         </div>
+
+        {/* Tab content */}
+        {tab === 'services' && (
+          <div className="space-y-2 mb-3">
+            <button onClick={actions.refuelAtStar} disabled={!canRefuel}
+              className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${canRefuel ? 'border-primary/40 text-primary hover:bg-primary/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'}`}>
+              <div className="flex justify-between"><span>▸ REFUEL ({Math.round(fuelNeeded)} units)</span><span>{fuelPrice} CR</span></div>
+              <div className="text-[9px] text-muted-foreground mt-0.5">FUEL: {Math.round(player.fuel)}/{effectiveMaxFuel}</div>
+            </button>
+            <button onClick={actions.repairAtStar} disabled={!canRepair}
+              className={`w-full text-left font-mono text-[11px] px-2 py-1.5 border transition-all ${canRepair ? 'border-accent/40 text-accent hover:bg-accent/10' : 'border-secondary text-muted-foreground/40 cursor-not-allowed'}`}>
+              <div className="flex justify-between"><span>▸ REPAIR ({Math.round(hullNeeded)} pts)</span><span>{repairPrice} CR</span></div>
+              <div className="text-[9px] text-muted-foreground mt-0.5">HULL: {Math.round(player.hull)}/{effectiveMaxHull}</div>
+            </button>
+            {star.planets > 0 && (
+              <button onClick={actions.openPlanetScanner}
+                className="w-full text-left font-mono text-[11px] px-2 py-1.5 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 transition-all">
+                <div className="flex justify-between"><span>▸ SCAN PLANETS ({star.planets} bodies)</span><span className="text-[9px] text-muted-foreground">MINE ORE</span></div>
+              </button>
+            )}
+          </div>
+        )}
+
+        {tab === 'crew' && (
+          <div className="space-y-1.5 mb-3">
+            <p className="font-mono text-[8px] text-muted-foreground/60 mb-1">CREW ({player.crew.length}/5)</p>
+            {player.crew.map(c => (
+              <div key={c.name} className="flex items-center justify-between px-2 py-1 border border-border/20">
+                <div>
+                  <span className="font-mono text-[10px] text-foreground/80">{c.name}</span>
+                  <span className="font-mono text-[8px] text-muted-foreground ml-2">{c.role.toUpperCase()}</span>
+                </div>
+                <span className="font-mono text-[8px] text-primary">★{(c.skill * 100).toFixed(0)}%</span>
+              </div>
+            ))}
+            {player.crew.length < 5 && (
+              <>
+                <div className="h-px bg-border/20 my-2" />
+                <p className="font-mono text-[8px] text-muted-foreground/60">AVAILABLE FOR HIRE</p>
+                {ALL_CREW_ROLES.filter(r => !player.crew.some(c => c.role === r)).map(role => {
+                  const cost = getCrewHireCost(role);
+                  const canAfford = player.credits >= cost;
+                  return (
+                    <button key={role} onClick={() => actions.hireCrew(role)} disabled={!canAfford}
+                      className={`w-full text-left px-2 py-1 border transition-all ${canAfford ? 'border-primary/30 hover:bg-primary/5 text-foreground/70' : 'border-border/10 text-muted-foreground/30 cursor-not-allowed'}`}>
+                      <div className="flex justify-between">
+                        <span className="font-mono text-[10px] uppercase">{role}</span>
+                        <span className="font-mono text-[9px]">{cost} CR</span>
+                      </div>
+                      <p className="font-mono text-[8px] text-muted-foreground">{getCrewRoleDescription(role)}</p>
+                    </button>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === 'modules' && (
+          <div className="space-y-1.5 mb-3">
+            {player.modules.length > 0 && (
+              <>
+                <p className="font-mono text-[8px] text-muted-foreground/60 mb-1">INSTALLED</p>
+                {player.modules.map(m => (
+                  <div key={m.id} className="flex items-center justify-between px-2 py-1 border border-primary/20 bg-primary/5">
+                    <span className="font-mono text-[10px] text-primary">{m.name}</span>
+                    <span className="font-mono text-[8px] text-muted-foreground">T{m.tier}</span>
+                  </div>
+                ))}
+                <div className="h-px bg-border/20 my-2" />
+              </>
+            )}
+            <p className="font-mono text-[8px] text-muted-foreground/60">AVAILABLE</p>
+            {getModuleCatalog().filter(m => !player.modules.some(pm => pm.id === m.id)).map(mod => {
+              const canAfford = player.credits >= mod.cost;
+              const hasBetter = player.modules.some(pm => pm.type === mod.type && pm.tier >= mod.tier);
+              return (
+                <button key={mod.id} onClick={() => actions.buyModule(mod.id)} disabled={!canAfford || hasBetter}
+                  className={`w-full text-left px-2 py-1 border transition-all ${canAfford && !hasBetter ? 'border-accent/30 hover:bg-accent/5 text-foreground/70' : 'border-border/10 text-muted-foreground/30 cursor-not-allowed'}`}>
+                  <div className="flex justify-between">
+                    <span className="font-mono text-[10px]">{mod.name} <span className="text-muted-foreground">T{mod.tier}</span></span>
+                    <span className="font-mono text-[9px]">{mod.cost} CR</span>
+                  </div>
+                  <p className="font-mono text-[8px] text-muted-foreground">
+                    {mod.effect.thrustBonus ? `+${mod.effect.thrustBonus * 100}% thrust` : ''}
+                    {mod.effect.hullBonus ? `+${mod.effect.hullBonus} max hull` : ''}
+                    {mod.effect.fuelBonus ? `+${mod.effect.fuelBonus} max fuel` : ''}
+                    {mod.effect.miningYield ? `${mod.effect.miningYield}x mining yield` : ''}
+                    {mod.effect.scanRange ? `+scan range` : ''}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Status */}
         <div className="font-mono text-[9px] text-muted-foreground/60 mb-3 border-t border-primary/10 pt-2">
-          CREDITS: {player.credits} • {star.anomaly ? '⚠ ANOMALY DETECTED' : 'STABLE SYSTEM'}
+          CREDITS: {player.credits} • CREW: {player.crew.length}/5 • MODULES: {player.modules.length}
         </div>
 
-        {/* Undock */}
-        <button
-          onClick={onUndock}
-          className="w-full font-display text-[10px] tracking-widest py-1.5 border border-foreground/30 text-foreground hover:bg-foreground/10 transition-all"
-        >
+        <button onClick={actions.undockFromStar}
+          className="w-full font-display text-[10px] tracking-widest py-1.5 border border-foreground/30 text-foreground hover:bg-foreground/10 transition-all">
           DEPART {star.name.toUpperCase()}
         </button>
       </div>
