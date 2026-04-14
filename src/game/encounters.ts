@@ -225,9 +225,12 @@ export function resolveEncounter(
   choiceIndex: number,
   rng: SeededRandom,
   playerCredits: number,
+  gunnerBonus: number = 0,
 ): EncounterOutcome {
   const choice = encounter.choices[choiceIndex];
-  const succeeded = rng.next() > choice.risk;
+  // Gunner crew reduces effective risk in combat
+  const effectiveRisk = choice.risk * (1 - gunnerBonus * 0.3);
+  const succeeded = rng.next() > effectiveRisk;
 
   switch (choice.verb) {
     case 'NEGOTIATE':
