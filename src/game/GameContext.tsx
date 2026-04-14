@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from 'react';
 import { GameState, useGameState } from './state';
+import { CrewRole } from './crew';
 
 interface GameActions {
   setPhase: (phase: GameState['phase']) => void;
@@ -20,6 +21,8 @@ interface GameActions {
   closePlanetScanner: () => void;
   scanPlanet: (planetId: string) => void;
   minePlanet: (planetId: string, mineralIndex: number) => void;
+  hireCrew: (role: CrewRole) => void;
+  buyModule: (moduleId: string) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -36,6 +39,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
     resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
     openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    hireCrew, buyModule,
     newGame,
   } = useGameState();
 
@@ -47,6 +51,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
         resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
         openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+        hireCrew, buyModule,
         newGame,
       },
     }}>
