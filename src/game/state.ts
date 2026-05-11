@@ -442,14 +442,15 @@ export function useGameState() {
       const newModules = prev.player.modules.filter(m => m.type !== mod.type);
       newModules.push({ ...mod, installed: true });
 
-      // Apply hull/fuel bonuses immediately
+      // Apply hull/fuel/cargo bonuses immediately
       const effects = getModuleEffect(newModules);
       const newMaxHull = 100 + (effects.hullBonus ?? 0);
       const newMaxFuel = 100 + (effects.fuelBonus ?? 0);
+      const newCargoCap = BASE_CARGO_CAPACITY + (effects.cargoBonus ?? 0);
 
       return {
         ...prev,
-        player: { ...prev.player, credits: prev.player.credits - mod.cost, modules: newModules, maxHull: newMaxHull, maxFuel: newMaxFuel },
+        player: { ...prev.player, credits: prev.player.credits - mod.cost, modules: newModules, maxHull: newMaxHull, maxFuel: newMaxFuel, cargoCapacity: newCargoCap },
         log: [...prev.log.slice(-20), `Installed ${mod.name}. -${mod.cost} CR.`],
       };
     });
