@@ -4,6 +4,7 @@ import { getStarColor } from '../game/galaxy';
 import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/travel';
 import { useGame } from '../game/GameContext';
 import { getModuleEffect } from '../game/crew';
+import { getCargoUsed } from '../game/cargo';
 
 export default function GameHUD() {
   const { state, actions } = useGame();
@@ -12,6 +13,8 @@ export default function GameHUD() {
   const modEffects = getModuleEffect(player.modules);
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
+  const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
+  const cargoUsed = getCargoUsed(player.cargo);
 
   const selectedStar = state.selectedStarId ? stars.find(s => s.id === state.selectedStarId) ?? null : null;
   const nearestStar = nearestStarId ? stars.find(s => s.id === nearestStarId) ?? null : null;
@@ -36,6 +39,10 @@ export default function GameHUD() {
           <HudBar label="FUEL" value={player.fuel} max={effectiveMaxFuel} color="hsl(var(--primary))" critical={player.fuel < 15} />
           <HudBar label="HULL" value={player.hull} max={effectiveMaxHull} color="hsl(140, 60%, 45%)" critical={player.hull < 25} />
           <span className="font-mono text-[10px] text-muted-foreground">◈{player.credits}</span>
+          <span className={`font-mono text-[9px] ${cargoUsed >= effectiveCargoCap ? 'text-destructive animate-pulse' : 'text-foreground/60'}`}
+                title={player.cargo.map(c => `${c.quantity} ${c.type}`).join(', ') || 'Empty'}>
+            ▣{cargoUsed}/{effectiveCargoCap}
+          </span>
           {/* Crew indicator */}
           <span className="font-mono text-[9px] text-foreground/40" title={player.crew.map(c => `${c.name} (${c.role})`).join(', ')}>
             👤{player.crew.length}
