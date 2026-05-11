@@ -6,9 +6,11 @@ import { getStarColor } from '../game/galaxy';
 import { getFactionDialogue } from '../game/dialogue';
 import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROLES } from '../game/crew';
 import { getModuleEffect } from '../game/crew';
+import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
+import { getMineralColor } from '../game/planets';
 import { useState } from 'react';
 
-type DockTab = 'services' | 'crew' | 'modules';
+type DockTab = 'services' | 'trade' | 'crew' | 'modules';
 
 export default function DockOverlay() {
   const { state, actions } = useGame();
@@ -22,6 +24,8 @@ export default function DockOverlay() {
   const modEffects = getModuleEffect(player.modules);
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
+  const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
+  const cargoUsed = getCargoUsed(player.cargo);
 
   const fuelCost = 2;
   const repairCost = 3;
@@ -65,7 +69,7 @@ export default function DockOverlay() {
 
         {/* Tab bar */}
         <div className="flex gap-1 mb-3">
-          {(['services', 'crew', 'modules'] as DockTab[]).map(t => (
+          {(['services', 'trade', 'crew', 'modules'] as DockTab[]).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
