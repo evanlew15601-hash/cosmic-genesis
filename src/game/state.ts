@@ -5,8 +5,9 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { generateGalaxy, StarSystem, Faction } from './galaxy';
 import { ShipPhysics, createShipPhysics, tickShipPhysics, setCourse, cancelCourse, dockAtStar, undock, calcFuelCost, DOCK_THRESHOLD_EXPORT } from './travel';
 import { Encounter, checkForEncounter, resolveEncounter } from './encounters';
-import { Planet, generatePlanets, getMineralValue } from './planets';
+import { Planet, generatePlanets, getMineralValue, MineralType } from './planets';
 import { CrewMember, ShipModule, getModuleCatalog, getCrewHireCost, getAvailableCrewName, getModuleEffect, getCrewBonus } from './crew';
+import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUsed, getSellPrice } from './cargo';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'game_over';
@@ -17,7 +18,8 @@ export interface PlayerShip {
   hull: number;
   maxHull: number;
   credits: number;
-  cargo: { name: string; quantity: number }[];
+  cargo: CargoItem[];
+  cargoCapacity: number;
   starsExplored: number;
   crew: CrewMember[];
   modules: ShipModule[];
@@ -79,6 +81,7 @@ function createInitialState(seed: number): GameState {
       maxHull: 100,
       credits: 200,
       cargo: [],
+      cargoCapacity: BASE_CARGO_CAPACITY,
       starsExplored: stars.filter(s => s.explored).length,
       crew: [{ role: 'pilot', name: 'Kira Voss', skill: 0.5 }],
       modules: [],
