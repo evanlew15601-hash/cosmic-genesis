@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { getMineralValue, getMineralColor, getPlanetTypeName, getPlanetColor } from '../game/planets';
 import { useGame } from '../game/GameContext';
+import { getCargoUsed } from '../game/cargo';
+import { getModuleEffect } from '../game/crew';
 
 export default function PlanetScanner() {
   const { state, actions } = useGame();
@@ -12,6 +14,11 @@ export default function PlanetScanner() {
   const star = starId ? state.stars.find(s => s.id === starId) : null;
   const planets = starId && state.planetData[starId] ? state.planetData[starId] : [];
   const selectedPlanet = selectedPlanetId ? planets.find(p => p.id === selectedPlanetId) : null;
+
+  const modEffects = getModuleEffect(state.player.modules);
+  const cargoCap = state.player.cargoCapacity + (modEffects.cargoBonus ?? 0);
+  const cargoUsed = getCargoUsed(state.player.cargo);
+  const cargoFull = cargoUsed >= cargoCap;
 
   if (!star) return null;
 
@@ -124,8 +131,11 @@ export default function PlanetScanner() {
                     </div>
                   )}
 
-                  <div className="mt-3 pt-2 border-t border-border/20">
+                  <div className="mt-3 pt-2 border-t border-border/20 flex items-center justify-between">
                     <p className="font-mono text-[8px] text-muted-foreground/50">CREDITS: {state.player.credits}</p>
+                    <p className={`font-mono text-[8px] ${cargoFull ? 'text-destructive animate-pulse' : 'text-muted-foreground/50'}`}>
+                      CARGO: {cargoUsed}/{cargoCap}{cargoFull ? ' — FULL' : ''}
+                    </p>
                   </div>
                 </div>
               )}
