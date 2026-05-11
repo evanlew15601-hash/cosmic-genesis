@@ -235,7 +235,7 @@ export default function DockOverlay() {
 
         {/* Status */}
         <div className="font-mono text-[9px] text-muted-foreground/60 mb-3 border-t border-primary/10 pt-2">
-          CREDITS: {player.credits} • CREW: {player.crew.length}/5 • MODULES: {player.modules.length}
+          CREDITS: {player.credits} • CARGO: {cargoUsed}/{effectiveCargoCap} • CREW: {player.crew.length}/5
         </div>
 
         <button onClick={actions.undockFromStar}
