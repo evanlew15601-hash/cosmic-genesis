@@ -104,6 +104,62 @@ export default function DockOverlay() {
           </div>
         )}
 
+        {tab === 'trade' && (
+          <div className="space-y-1.5 mb-3">
+            <div className="flex items-center justify-between mb-1">
+              <p className="font-mono text-[8px] text-muted-foreground/60">CARGO HOLD ({cargoUsed}/{effectiveCargoCap})</p>
+              <p className="font-mono text-[8px] text-muted-foreground/60">
+                {faction ? `${faction.name.toUpperCase()} MARKET` : 'INDEPENDENT BROKER (0.7x BASE)'}
+              </p>
+            </div>
+
+            {player.cargo.length === 0 ? (
+              <p className="font-mono text-[10px] text-muted-foreground/40 text-center py-4">Cargo hold empty. Mine planets to acquire minerals.</p>
+            ) : (
+              <>
+                {player.cargo.map(item => {
+                  const price = getSellPrice(item.type, faction);
+                  const total = price * item.quantity;
+                  const demand = faction ? getFactionDemand(faction.id, item.type) : 1;
+                  const dem = getDemandLabel(demand);
+                  const colorHsl = getMineralColor(item.type);
+                  return (
+                    <div key={item.type} className="border border-border/30 px-2 py-1.5">
+                      <div className="flex items-center justify-between mb-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: `hsl(${colorHsl})` }} />
+                          <span className="font-mono text-[10px] text-foreground/80 uppercase">{item.type}</span>
+                          <span className="font-mono text-[9px] text-muted-foreground">×{item.quantity}</span>
+                        </div>
+                        {faction && (
+                          <span className="font-mono text-[8px]" style={{ color: dem.color }}>{dem.label}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] text-muted-foreground">{price} CR/unit • {total} CR</span>
+                        <button onClick={() => actions.sellCargo(item.type)}
+                          className="font-display text-[8px] tracking-widest px-2 py-0.5 border border-accent/40 text-accent hover:bg-accent/10 transition-all">
+                          SELL
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                <button onClick={actions.sellAllCargo}
+                  className="w-full font-display text-[9px] tracking-widest py-1.5 border border-primary/40 text-primary hover:bg-primary/10 transition-all mt-2">
+                  ▸ SELL ALL CARGO
+                </button>
+              </>
+            )}
+
+            {faction && (
+              <p className="font-mono text-[7px] text-muted-foreground/40 leading-relaxed mt-2">
+                Prices reflect {faction.name}'s demand and disposition ({faction.disposition > 0 ? '+' : ''}{faction.disposition}). Friendlier factions pay more.
+              </p>
+            )}
+          </div>
+        )}
+
         {tab === 'crew' && (
           <div className="space-y-1.5 mb-3">
             <p className="font-mono text-[8px] text-muted-foreground/60 mb-1">CREW ({player.crew.length}/5)</p>
