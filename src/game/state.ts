@@ -310,27 +310,42 @@ export function useGameState() {
       const deposit = planet.deposits[mineralIndex];
       if (!deposit || deposit.quantity <= deposit.mined) return prev;
 
-      const rng = rngRef.current;
       const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveCapacity = prev.player.cargoCapacity + (modEffects.cargoBonus ?? 0);
+      const cargoUsed = getCargoUsed(prev.player.cargo);
+      if (cargoUsed >= effectiveCapacity) {
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full (${cargoUsed}/${effectiveCapacity}). Sell at a station first.`] };
+      }
+
+      const rng = rngRef.current;
       const yieldMult = modEffects.miningYield ?? 1;
       const sciBonus = getCrewBonus(prev.player.crew, 'scientist');
-      const mineAmount = Math.min(deposit.quantity - deposit.mined, Math.ceil(rng.int(1, 3) * yieldMult));
-      const credits = Math.round(mineAmount * getMineralValue(deposit.type) * (1 + sciBonus * 0.3));
+      const remaining = deposit.quantity - deposit.mined;
+      const rolled = Math.ceil(rng.int(1, 3) * yieldMult * (1 + sciBonus * 0.3));
+      const mineAmount = Math.min(remaining, rolled);
+
+      const { cargo: newCargo, added } = addToCargo(prev.player.cargo, deposit.type, mineAmount, effectiveCapacity);
+      if (added <= 0) {
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full. Sell at a station first.`] };
+      }
+
       const tookDamage = rng.next() < deposit.danger;
       const hullDmg = tookDamage ? rng.int(3, 12) : 0;
       const newHull = Math.max(0, prev.player.hull - hullDmg);
 
       const updatedPlanets = planets.map(p => {
         if (p.id !== planetId) return p;
-        return { ...p, deposits: p.deposits.map((d, i) => i === mineralIndex ? { ...d, mined: d.mined + mineAmount } : d) };
+        return { ...p, deposits: p.deposits.map((d, i) => i === mineralIndex ? { ...d, mined: d.mined + added } : d) };
       });
+
+      const partial = added < mineAmount ? ` (cargo full — only ${added} stowed)` : '';
 
       if (newHull <= 0) {
         return {
           ...prev,
           phase: 'game_over' as GamePhase,
           planetData: { ...prev.planetData, [starId]: updatedPlanets },
-          player: { ...prev.player, credits: prev.player.credits + credits, hull: 0 },
+          player: { ...prev.player, cargo: newCargo, hull: 0 },
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -339,13 +354,60 @@ export function useGameState() {
       return {
         ...prev,
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
-        player: { ...prev.player, credits: prev.player.credits + credits, hull: newHull },
-        log: [...prev.log.slice(-20), `Mined ${mineAmount} ${deposit.type}: +${credits} CR.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`],
+        player: { ...prev.player, cargo: newCargo, hull: newHull },
+        log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`],
       };
     });
   }, []);
 
-  // Hire crew at docked station
+  // Sell one cargo stack to the docked station
+  const sellCargo = useCallback((mineral: MineralType) => {
+    setState(prev => {
+      if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
+      const star = prev.stars.find(s => s.id === prev.ship.dockedAtStarId);
+      if (!star) return prev;
+      const item = prev.player.cargo.find(c => c.type === mineral);
+      if (!item || item.quantity <= 0) return prev;
+      const faction = star.factionId ? prev.factions.find(f => f.id === star.factionId) ?? null : null;
+      const price = getSellPrice(mineral, faction);
+      const total = price * item.quantity;
+      const newCargo = removeFromCargo(prev.player.cargo, mineral, item.quantity);
+      // Selling a faction's preferred goods nudges disposition slightly
+      const newFactions = faction
+        ? prev.factions.map(f => f.id === faction.id ? { ...f, disposition: Math.min(100, f.disposition + 1) } : f)
+        : prev.factions;
+      return {
+        ...prev,
+        player: { ...prev.player, cargo: newCargo, credits: prev.player.credits + total },
+        factions: newFactions,
+        log: [...prev.log.slice(-20), `Sold ${item.quantity} ${mineral} @ ${price} CR — total ${total} CR.`],
+      };
+    });
+  }, []);
+
+  const sellAllCargo = useCallback(() => {
+    setState(prev => {
+      if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
+      if (prev.player.cargo.length === 0) return prev;
+      const star = prev.stars.find(s => s.id === prev.ship.dockedAtStarId);
+      if (!star) return prev;
+      const faction = star.factionId ? prev.factions.find(f => f.id === star.factionId) ?? null : null;
+      let total = 0;
+      for (const item of prev.player.cargo) {
+        total += getSellPrice(item.type, faction) * item.quantity;
+      }
+      const newFactions = faction
+        ? prev.factions.map(f => f.id === faction.id ? { ...f, disposition: Math.min(100, f.disposition + 2) } : f)
+        : prev.factions;
+      return {
+        ...prev,
+        player: { ...prev.player, cargo: [], credits: prev.player.credits + total },
+        factions: newFactions,
+        log: [...prev.log.slice(-20), `Cargo sold: +${total} CR.`],
+      };
+    });
+  }, []);
+
   const hireCrew = useCallback((role: CrewMember['role']) => {
     setState(prev => {
       if (prev.phase !== 'docked') return prev;
