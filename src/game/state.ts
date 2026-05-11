@@ -615,6 +615,7 @@ export function useGameState() {
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
     resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
     openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
+    sellCargo, sellAllCargo,
     hireCrew, buyModule,
     newGame,
   };
