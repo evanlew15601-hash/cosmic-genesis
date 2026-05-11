@@ -19,7 +19,7 @@ export interface ShipModule {
   cost: number;
 }
 
-export type ModuleType = 'engine' | 'hull' | 'scanner' | 'fuel_tank' | 'mining_rig';
+export type ModuleType = 'engine' | 'hull' | 'scanner' | 'fuel_tank' | 'mining_rig' | 'cargo_hold';
 
 export interface ModuleEffect {
   thrustBonus?: number;    // multiplier
@@ -27,6 +27,7 @@ export interface ModuleEffect {
   fuelBonus?: number;      // flat bonus to maxFuel
   scanRange?: number;      // bonus scan range
   miningYield?: number;    // multiplier for mining output
+  cargoBonus?: number;     // flat bonus to cargo capacity
 }
 
 const CREW_NAMES: Record<CrewRole, string[]> = {
@@ -64,6 +65,8 @@ const MODULE_CATALOG: Omit<ShipModule, 'installed'>[] = [
   { id: 'scan-1', name: 'Deep Scanner', type: 'scanner', tier: 1, effect: { scanRange: 1 }, cost: 200 },
   { id: 'mine-1', name: 'Mining Laser', type: 'mining_rig', tier: 1, effect: { miningYield: 1.5 }, cost: 180 },
   { id: 'mine-2', name: 'Heavy Extractor', type: 'mining_rig', tier: 2, effect: { miningYield: 2.0 }, cost: 450 },
+  { id: 'cargo-1', name: 'Cargo Bay', type: 'cargo_hold', tier: 1, effect: { cargoBonus: 20 }, cost: 140 },
+  { id: 'cargo-2', name: 'Expanded Hold', type: 'cargo_hold', tier: 2, effect: { cargoBonus: 50 }, cost: 380 },
 ];
 
 export function getModuleCatalog(): ShipModule[] {
@@ -98,6 +101,7 @@ export function getModuleEffect(modules: ShipModule[]): ModuleEffect {
     if (m.effect.fuelBonus) combined.fuelBonus = (combined.fuelBonus ?? 0) + m.effect.fuelBonus;
     if (m.effect.scanRange) combined.scanRange = (combined.scanRange ?? 0) + m.effect.scanRange;
     if (m.effect.miningYield) combined.miningYield = Math.max(combined.miningYield ?? 1, m.effect.miningYield);
+    if (m.effect.cargoBonus) combined.cargoBonus = (combined.cargoBonus ?? 0) + m.effect.cargoBonus;
   }
   return combined;
 }
