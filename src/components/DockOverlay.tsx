@@ -226,6 +226,7 @@ export default function DockOverlay() {
                     {mod.effect.fuelBonus ? `+${mod.effect.fuelBonus} max fuel` : ''}
                     {mod.effect.miningYield ? `${mod.effect.miningYield}x mining yield` : ''}
                     {mod.effect.scanRange ? `+scan range` : ''}
+                    {mod.effect.cargoBonus ? `+${mod.effect.cargoBonus} cargo capacity` : ''}
                   </p>
                 </button>
               );
