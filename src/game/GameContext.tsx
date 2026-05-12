@@ -22,7 +22,7 @@ interface GameActions {
   closePlanetScanner: () => void;
   scanPlanet: (planetId: string) => void;
   minePlanet: (planetId: string, mineralIndex: number) => void;
-  sellCargo: (mineral: MineralType) => void;
+  sellCargo: (mineral: MineralType, quantity?: number) => void;
   sellAllCargo: () => void;
   hireCrew: (role: CrewRole) => void;
   buyModule: (moduleId: string) => void;

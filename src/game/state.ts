@@ -360,27 +360,30 @@ export function useGameState() {
     });
   }, []);
 
-  // Sell one cargo stack to the docked station
-  const sellCargo = useCallback((mineral: MineralType) => {
+  // Sell a specific quantity of a cargo stack to the docked station.
+  // Omitting quantity sells the whole stack.
+  const sellCargo = useCallback((mineral: MineralType, quantity?: number) => {
     setState(prev => {
       if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
       const star = prev.stars.find(s => s.id === prev.ship.dockedAtStarId);
       if (!star) return prev;
       const item = prev.player.cargo.find(c => c.type === mineral);
       if (!item || item.quantity <= 0) return prev;
+      const qty = Math.max(1, Math.min(item.quantity, Math.floor(quantity ?? item.quantity)));
       const faction = star.factionId ? prev.factions.find(f => f.id === star.factionId) ?? null : null;
       const price = getSellPrice(mineral, faction);
-      const total = price * item.quantity;
-      const newCargo = removeFromCargo(prev.player.cargo, mineral, item.quantity);
-      // Selling a faction's preferred goods nudges disposition slightly
-      const newFactions = faction
-        ? prev.factions.map(f => f.id === faction.id ? { ...f, disposition: Math.min(100, f.disposition + 1) } : f)
+      const total = price * qty;
+      const newCargo = removeFromCargo(prev.player.cargo, mineral, qty);
+      // Selling a faction's preferred goods nudges disposition slightly when clearing the stack
+      const dispBump = qty === item.quantity ? 1 : 0;
+      const newFactions = faction && dispBump
+        ? prev.factions.map(f => f.id === faction.id ? { ...f, disposition: Math.min(100, f.disposition + dispBump) } : f)
         : prev.factions;
       return {
         ...prev,
         player: { ...prev.player, cargo: newCargo, credits: prev.player.credits + total },
         factions: newFactions,
-        log: [...prev.log.slice(-20), `Sold ${item.quantity} ${mineral} @ ${price} CR — total ${total} CR.`],
+        log: [...prev.log.slice(-20), `Sold ${qty} ${mineral} @ ${price} CR — total ${total} CR.`],
       };
     });
   }, []);
