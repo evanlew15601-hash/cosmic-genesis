@@ -121,10 +121,13 @@ export default function DockOverlay() {
               <>
                 {player.cargo.map(item => {
                   const price = getSellPrice(item.type, faction);
-                  const total = price * item.quantity;
+                  const qty = Math.max(1, Math.min(item.quantity, sellQty[item.type] ?? item.quantity));
+                  const total = price * qty;
+                  const stackTotal = price * item.quantity;
                   const demand = faction ? getFactionDemand(faction.id, item.type) : 1;
                   const dem = getDemandLabel(demand);
                   const colorHsl = getMineralColor(item.type);
+                  const setQ = (n: number) => setSellQty(s => ({ ...s, [item.type]: Math.max(1, Math.min(item.quantity, Math.floor(n))) }));
                   return (
                     <div key={item.type} className="border border-border/30 px-2 py-1.5">
                       <div className="flex items-center justify-between mb-0.5">
@@ -137,9 +140,29 @@ export default function DockOverlay() {
                           <span className="font-mono text-[8px]" style={{ color: dem.color }}>{dem.label}</span>
                         )}
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[9px] text-muted-foreground">{price} CR/unit • {total} CR</span>
-                        <button onClick={() => actions.sellCargo(item.type)}
+                      <div className="font-mono text-[9px] text-muted-foreground mb-1">
+                        {price} CR/unit • stack {stackTotal} CR
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => setQ(qty - 10)} disabled={qty <= 1}
+                          className="font-mono text-[10px] w-6 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10 disabled:opacity-30">−10</button>
+                        <button onClick={() => setQ(qty - 1)} disabled={qty <= 1}
+                          className="font-mono text-[12px] w-6 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10 disabled:opacity-30">−</button>
+                        <input
+                          type="number" min={1} max={item.quantity} value={qty}
+                          onChange={e => setQ(Number(e.target.value) || 1)}
+                          className="flex-1 h-6 bg-background/40 border border-border/40 text-center font-mono text-[10px] text-foreground/90 focus:outline-none focus:border-primary/50"
+                        />
+                        <button onClick={() => setQ(qty + 1)} disabled={qty >= item.quantity}
+                          className="font-mono text-[12px] w-6 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10 disabled:opacity-30">+</button>
+                        <button onClick={() => setQ(qty + 10)} disabled={qty >= item.quantity}
+                          className="font-mono text-[10px] w-6 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10 disabled:opacity-30">+10</button>
+                        <button onClick={() => setQ(item.quantity)}
+                          className="font-mono text-[9px] px-1.5 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10">MAX</button>
+                      </div>
+                      <div className="flex items-center justify-between mt-1">
+                        <span className="font-mono text-[10px] text-accent">SELL {qty} → {total} CR</span>
+                        <button onClick={() => { actions.sellCargo(item.type, qty); setSellQty(s => { const n = { ...s }; delete n[item.type]; return n; }); }}
                           className="font-display text-[8px] tracking-widest px-2 py-0.5 border border-accent/40 text-accent hover:bg-accent/10 transition-all">
                           SELL
                         </button>
