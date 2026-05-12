@@ -16,6 +16,7 @@ type DockTab = 'services' | 'trade' | 'crew' | 'modules';
 export default function DockOverlay() {
   const { state, actions } = useGame();
   const [tab, setTab] = useState<DockTab>('services');
+  const [sellQty, setSellQty] = useState<Record<string, number>>({});
 
   const star = state.ship.dockedAtStarId ? state.stars.find(s => s.id === state.ship.dockedAtStarId) ?? null : null;
   if (!star) return null;
