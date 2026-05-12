@@ -8,8 +8,7 @@ import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROL
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
 import { getMineralColor } from '../game/planets';
-import { useState, useEffect } from 'react';
-import { MineralType } from '../game/planets';
+import { useState } from 'react';
 
 type DockTab = 'services' | 'trade' | 'crew' | 'modules';
 
