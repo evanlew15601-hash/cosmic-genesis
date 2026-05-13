@@ -108,6 +108,8 @@ function createInitialState(seed: number): GameState {
     nearbyDebris: false,
     planetData: {},
     showPlanetScanner: false,
+    jobs: [],
+    jobBoardsBuilt: {},
   };
 }
 
