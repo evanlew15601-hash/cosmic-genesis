@@ -360,9 +360,10 @@ export function useGameState() {
 
       const modEffects = getModuleEffect(prev.player.modules);
       const effectiveCapacity = prev.player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-      const cargoUsed = getCargoUsed(prev.player.cargo);
+      const manifestUnits = getManifestUsed(prev.jobs.filter(j => prev.player.activeJobIds.includes(j.id)));
+      const cargoUsed = getCargoUsed(prev.player.cargo) + manifestUnits;
       if (cargoUsed >= effectiveCapacity) {
-        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full (${cargoUsed}/${effectiveCapacity}). Sell at a station first.`] };
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full (${cargoUsed}/${effectiveCapacity}). Sell or deliver first.`] };
       }
 
       const rng = rngRef.current;
@@ -372,9 +373,10 @@ export function useGameState() {
       const rolled = Math.ceil(rng.int(1, 3) * yieldMult * (1 + sciBonus * 0.3));
       const mineAmount = Math.min(remaining, rolled);
 
-      const { cargo: newCargo, added } = addToCargo(prev.player.cargo, deposit.type, mineAmount, effectiveCapacity);
+      const freeSpace = effectiveCapacity - cargoUsed;
+      const { cargo: newCargo, added } = addToCargo(prev.player.cargo, deposit.type, Math.min(mineAmount, freeSpace), effectiveCapacity - manifestUnits);
       if (added <= 0) {
-        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full. Sell at a station first.`] };
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Cargo hold full. Sell or deliver first.`] };
       }
 
       const tookDamage = rng.next() < deposit.danger;
