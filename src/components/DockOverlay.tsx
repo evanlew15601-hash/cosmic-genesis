@@ -116,6 +116,91 @@ export default function DockOverlay() {
           </div>
         )}
 
+        {tab === 'jobs' && (
+          <div className="space-y-2 mb-3">
+            {/* Active manifests */}
+            {activeJobs.length > 0 && (
+              <>
+                <p className="font-mono text-[8px] text-muted-foreground/60">ACTIVE MANIFESTS ({manifestUnits} units locked)</p>
+                {activeJobs.map(j => {
+                  const dest = state.stars.find(s => s.id === j.destStarId);
+                  const issuer = state.factions.find(f => f.id === j.factionId);
+                  const isHere = j.destStarId === star.id;
+                  return (
+                    <div key={j.id} className="border border-accent/30 bg-accent/5 px-2 py-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] text-accent">
+                          {j.cargoQty} {j.cargoType.toUpperCase()} → {dest?.name ?? '???'}
+                        </span>
+                        <span className="font-mono text-[9px] text-foreground/60">{j.reward} CR</span>
+                      </div>
+                      <div className="flex items-center justify-between mt-0.5">
+                        <span className="font-mono text-[8px]" style={{ color: issuer ? `hsl(${issuer.color})` : undefined }}>
+                          {issuer?.name ?? 'Client'}
+                        </span>
+                        <div className="flex gap-1">
+                          {!isHere && dest && (
+                            <button onClick={() => { actions.plotCourse(j.destStarId); toast.success(`Course set: ${dest.name}`); }}
+                              className="font-display text-[8px] tracking-widest px-1.5 py-0.5 border border-primary/40 text-primary hover:bg-primary/10">
+                              PLOT
+                            </button>
+                          )}
+                          <button onClick={() => { actions.abandonJob(j.id); toast.error(`Manifest jettisoned`); }}
+                            className="font-display text-[8px] tracking-widest px-1.5 py-0.5 border border-destructive/40 text-destructive hover:bg-destructive/10">
+                            ABANDON
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="h-px bg-border/20 my-2" />
+              </>
+            )}
+
+            <p className="font-mono text-[8px] text-muted-foreground/60">
+              {faction ? `${faction.name.toUpperCase()} JOB BOARD` : 'NO JOBS POSTED HERE'}
+            </p>
+            {availableJobs.length === 0 ? (
+              <p className="font-mono text-[10px] text-muted-foreground/40 text-center py-3">
+                {faction ? 'No contracts posted. Check back later.' : 'Independent station — no faction work.'}
+              </p>
+            ) : (
+              availableJobs.map(j => {
+                const dest = state.stars.find(s => s.id === j.destStarId);
+                const destFaction = dest?.factionId ? state.factions.find(f => f.id === dest.factionId) : null;
+                const dist = dest ? Math.hypot(dest.x - star.x, dest.y - star.y) : 0;
+                const free = effectiveCargoCap - cargoUsed;
+                const canAccept = free >= j.cargoQty;
+                return (
+                  <div key={j.id} className={`border px-2 py-1.5 ${canAccept ? 'border-border/30 hover:border-primary/40' : 'border-destructive/20'}`}>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="font-mono text-[10px] text-foreground/80">
+                        {j.cargoQty} {j.cargoType.toUpperCase()} → {dest?.name ?? '???'}
+                      </span>
+                      <span className="font-mono text-[10px] text-accent">{j.reward} CR</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[8px] text-muted-foreground">
+                        {Math.round(dist)} ly
+                        {destFaction && <span style={{ color: `hsl(${destFaction.color})` }}> • {destFaction.name}</span>}
+                        {dest && !dest.explored && <span className="text-yellow-500/70"> • UNCHARTED</span>}
+                      </span>
+                      <button onClick={() => { actions.acceptJob(j.id); toast.success(`Accepted: deliver to ${dest?.name}`); }}
+                        disabled={!canAccept}
+                        className={`font-display text-[8px] tracking-widest px-2 py-0.5 border transition-all ${
+                          canAccept ? 'border-primary/40 text-primary hover:bg-primary/10' : 'border-destructive/30 text-destructive/40 cursor-not-allowed'
+                        }`}>
+                        {canAccept ? 'ACCEPT' : 'NO SPACE'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
         {tab === 'trade' && (
           <div className="space-y-1.5 mb-3">
             <div className="flex items-center justify-between mb-1">
