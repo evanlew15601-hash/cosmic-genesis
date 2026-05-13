@@ -9,6 +9,7 @@ import { getModuleEffect } from '../game/crew';
 import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
 import { getMineralColor } from '../game/planets';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 type DockTab = 'services' | 'trade' | 'crew' | 'modules';
 
