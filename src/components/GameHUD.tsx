@@ -5,6 +5,7 @@ import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/t
 import { useGame } from '../game/GameContext';
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed } from '../game/cargo';
+import { getManifestUsed } from '../game/jobs';
 
 export default function GameHUD() {
   const { state, actions } = useGame();
@@ -14,7 +15,9 @@ export default function GameHUD() {
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
   const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-  const cargoUsed = getCargoUsed(player.cargo);
+  const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
+  const manifestUnits = getManifestUsed(activeJobs);
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUnits;
 
   const selectedStar = state.selectedStarId ? stars.find(s => s.id === state.selectedStarId) ?? null : null;
   const nearestStar = nearestStarId ? stars.find(s => s.id === nearestStarId) ?? null : null;
