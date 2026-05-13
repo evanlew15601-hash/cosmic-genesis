@@ -74,18 +74,24 @@ export default function DockOverlay() {
         )}
 
         {/* Tab bar */}
-        <div className="flex gap-1 mb-3">
-          {(['services', 'trade', 'crew', 'modules'] as DockTab[]).map(t => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`font-display text-[9px] tracking-widest px-3 py-1 border transition-all ${
-                tab === t ? 'border-primary/50 text-primary bg-primary/5' : 'border-border/30 text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t.toUpperCase()}
-            </button>
-          ))}
+        <div className="flex gap-1 mb-3 flex-wrap">
+          {(['services', 'jobs', 'trade', 'crew', 'modules'] as DockTab[]).map(t => {
+            const badge = t === 'jobs' ? availableJobs.length : 0;
+            return (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`relative font-display text-[9px] tracking-widest px-3 py-1 border transition-all ${
+                  tab === t ? 'border-primary/50 text-primary bg-primary/5' : 'border-border/30 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {t.toUpperCase()}
+                {badge > 0 && (
+                  <span className="ml-1 font-mono text-[8px] text-accent">[{badge}]</span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab content */}
