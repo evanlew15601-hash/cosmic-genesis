@@ -145,6 +145,60 @@ export function useGameState() {
     setState(prev => ({ ...prev, ship: cancelCourse(prev.ship), log: [...prev.log.slice(-20), 'Autopilot disengaged.'] }));
   }, []);
 
+  // Shared docking transition: medic heal, refresh job board, auto-deliver active jobs
+  const applyDocking = useCallback((prev: GameState, starId: string): GameState => {
+    const star = prev.stars.find(s => s.id === starId);
+    if (!star) return prev;
+
+    const medicBonus = getCrewBonus(prev.player.crew, 'medic');
+    const healAmount = Math.round(medicBonus * 10);
+    const modEffects = getModuleEffect(prev.player.modules);
+    const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+    let newHull = Math.min(effectiveMaxHull, prev.player.hull + healAmount);
+
+    // Refresh this station's job board if stale (>3 minutes old) or never built
+    let jobs = prev.jobs.filter(j => j.expiresTick > prev.tick || j.status === 'active');
+    let boards = prev.jobBoardsBuilt;
+    const lastBuilt = boards[starId] ?? -Infinity;
+    if (star.factionId && prev.tick - lastBuilt > 60 * 60 * 3) {
+      jobs = jobs.filter(j => j.originStarId !== starId || j.status === 'active');
+      const fresh = generateJobsForStation(star, prev.factions, prev.stars, rngRef.current, prev.tick);
+      jobs = [...jobs, ...fresh];
+      boards = { ...boards, [starId]: prev.tick };
+    }
+
+    // Auto-deliver active jobs whose destination is this star
+    let credits = prev.player.credits;
+    let activeJobIds = prev.player.activeJobIds;
+    let factions = prev.factions;
+    const deliveryLogs: string[] = [];
+    const deliveries = getJobsToDeliver(jobs, starId);
+    for (const job of deliveries) {
+      credits += job.reward;
+      activeJobIds = activeJobIds.filter(id => id !== job.id);
+      factions = factions.map(f => f.id === job.factionId
+        ? { ...f, disposition: Math.min(100, f.disposition + job.dispositionReward) }
+        : f);
+      deliveryLogs.push(`◆ Delivered ${job.cargoQty} ${job.cargoType} for ${prev.factions.find(f => f.id === job.factionId)?.name ?? 'client'}. +${job.reward} CR.`);
+      jobs = jobs.map(j => j.id === job.id ? { ...j, status: 'completed' as const } : j);
+    }
+    // Drop completed jobs from the pool
+    jobs = jobs.filter(j => j.status !== 'completed');
+
+    const healLog = healAmount > 0 ? ` Medic restores +${healAmount} hull.` : '';
+
+    return {
+      ...prev,
+      phase: 'docked' as GamePhase,
+      ship: dockAtStar(prev.ship, starId),
+      player: { ...prev.player, hull: newHull, credits, activeJobIds },
+      factions,
+      jobs,
+      jobBoardsBuilt: boards,
+      log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs],
+    };
+  }, []);
+
   const dockAtNearestStar = useCallback(() => {
     setState(prev => {
       if (!prev.nearestStarId) return prev;
@@ -152,22 +206,9 @@ export function useGameState() {
       if (!star) return prev;
       const dist = Math.hypot(star.x - prev.ship.x, star.y - prev.ship.y);
       if (dist > DOCK_THRESHOLD_EXPORT) return { ...prev, log: [...prev.log.slice(-20), 'Too far to dock.'] };
-
-      // Medic crew heals hull when docking (UQM crew bonus)
-      const medicBonus = getCrewBonus(prev.player.crew, 'medic');
-      const healAmount = Math.round(medicBonus * 10);
-      const newHull = Math.min(prev.player.maxHull, prev.player.hull + healAmount);
-      const healLog = healAmount > 0 ? ` Medic restores +${healAmount} hull.` : '';
-
-      return {
-        ...prev,
-        phase: 'docked',
-        ship: dockAtStar(prev.ship, star.id),
-        player: { ...prev.player, hull: newHull },
-        log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`],
-      };
+      return applyDocking(prev, star.id);
     });
-  }, []);
+  }, [applyDocking]);
 
   const refuelAtStar = useCallback(() => {
     setState(prev => {
