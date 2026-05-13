@@ -89,6 +89,7 @@ function createInitialState(seed: number): GameState {
       starsExplored: stars.filter(s => s.explored).length,
       crew: [{ role: 'pilot', name: 'Kira Voss', skill: 0.5 }],
       modules: [],
+      activeJobIds: [],
     },
     ship: createShipPhysics(startStar.x, startStar.y),
     nearestStarId: startStar.id,
