@@ -24,6 +24,7 @@ export interface PlayerShip {
   starsExplored: number;
   crew: CrewMember[];
   modules: ShipModule[];
+  activeJobIds: string[];
 }
 
 export interface GameObjective {
