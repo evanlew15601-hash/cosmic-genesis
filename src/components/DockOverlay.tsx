@@ -8,10 +8,11 @@ import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROL
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
 import { getMineralColor } from '../game/planets';
+import { getManifestUsed } from '../game/jobs';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-type DockTab = 'services' | 'trade' | 'crew' | 'modules';
+type DockTab = 'services' | 'jobs' | 'trade' | 'crew' | 'modules';
 
 export default function DockOverlay() {
   const { state, actions } = useGame();
@@ -27,7 +28,10 @@ export default function DockOverlay() {
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
   const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-  const cargoUsed = getCargoUsed(player.cargo);
+  const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
+  const manifestUnits = getManifestUsed(activeJobs);
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUnits;
+  const availableJobs = state.jobs.filter(j => j.status === 'available' && j.originStarId === star.id);
 
   const fuelCost = 2;
   const repairCost = 3;
