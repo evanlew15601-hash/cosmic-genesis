@@ -146,7 +146,7 @@ export default function Minimap() {
 
     animRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animRef.current);
-  }, [state.stars, state.factions, state.ship, state.objective, state.player.fuel]);
+  }, [state.stars, state.factions, state.ship, state.objective, state.player.fuel, state.jobs, state.player.activeJobIds]);
 
   const handleClick = (e: React.MouseEvent) => {
     const canvas = canvasRef.current!;
