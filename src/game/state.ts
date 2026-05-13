@@ -501,9 +501,8 @@ export function useGameState() {
     });
   }, []);
 
+  const hireCrew = useCallback((role: CrewMember['role']) => {
     setState(prev => {
-      if (prev.phase !== 'docked') return prev;
-      if (prev.player.crew.length >= 5) return { ...prev, log: [...prev.log.slice(-20), 'Crew quarters full.'] };
       if (prev.player.crew.some(c => c.role === role)) return { ...prev, log: [...prev.log.slice(-20), `Already have a ${role}.`] };
       const cost = getCrewHireCost(role);
       if (prev.player.credits < cost) return { ...prev, log: [...prev.log.slice(-20), 'Insufficient credits.'] };
