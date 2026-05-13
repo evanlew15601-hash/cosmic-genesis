@@ -55,6 +55,8 @@ export interface GameState {
   nearbyDebris: boolean;
   planetData: Record<string, Planet[]>;
   showPlanetScanner: boolean;
+  jobs: Job[];
+  jobBoardsBuilt: Record<string, number>; // starId -> tick last refreshed
 }
 
 const DEFAULT_SEED = 42;
