@@ -696,7 +696,7 @@ export function useGameState() {
 
     animRef.current = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(animRef.current); lastTimeRef.current = 0; };
-  }, [state.phase]);
+  }, [state.phase, applyDocking]);
 
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
@@ -705,6 +705,7 @@ export function useGameState() {
     openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
     sellCargo, sellAllCargo,
     hireCrew, buyModule,
+    acceptJob, abandonJob,
     newGame,
   };
 }
