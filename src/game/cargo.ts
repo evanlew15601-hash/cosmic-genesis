@@ -16,6 +16,11 @@ export function getCargoUsed(cargo: CargoItem[]): number {
   return cargo.reduce((s, c) => s + c.quantity, 0);
 }
 
+/** Cargo + locked job-manifest units. Used everywhere capacity is enforced. */
+export function getTotalCargoUsed(cargo: CargoItem[], manifestUnits: number): number {
+  return getCargoUsed(cargo) + manifestUnits;
+}
+
 export function addToCargo(
   cargo: CargoItem[],
   type: MineralType,

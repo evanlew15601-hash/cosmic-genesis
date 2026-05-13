@@ -26,6 +26,8 @@ interface GameActions {
   sellAllCargo: () => void;
   hireCrew: (role: CrewRole) => void;
   buyModule: (moduleId: string) => void;
+  acceptJob: (jobId: string) => void;
+  abandonJob: (jobId: string) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -44,6 +46,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
     sellCargo, sellAllCargo,
     hireCrew, buyModule,
+    acceptJob, abandonJob,
     newGame,
   } = useGameState();
 
@@ -57,6 +60,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
         sellCargo, sellAllCargo,
         hireCrew, buyModule,
+        acceptJob, abandonJob,
         newGame,
       },
     }}>
@@ -70,3 +74,4 @@ export function useGame(): GameContextValue {
   if (!ctx) throw new Error('useGame must be used within GameProvider');
   return ctx;
 }
+

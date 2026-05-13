@@ -79,6 +79,23 @@ export default function Minimap() {
         }
       }
 
+      // Active job destination markers — green diamonds
+      const activeJobs = state.jobs.filter(j => state.player.activeJobIds.includes(j.id));
+      for (const j of activeJobs) {
+        const dest = state.stars.find(s => s.id === j.destStarId);
+        if (!dest) continue;
+        const dx = toX(dest.x);
+        const dy = toY(dest.y);
+        const pulse = 2.5 + Math.sin(Date.now() * 0.006) * 1;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = 'rgba(80, 230, 140, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-pulse, -pulse, pulse * 2, pulse * 2);
+        ctx.restore();
+      }
+
       // Player position — bright cyan dot
       const px = toX(state.ship.x);
       const py = toY(state.ship.y);
@@ -129,7 +146,7 @@ export default function Minimap() {
 
     animRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animRef.current);
-  }, [state.stars, state.factions, state.ship, state.objective, state.player.fuel]);
+  }, [state.stars, state.factions, state.ship, state.objective, state.player.fuel, state.jobs, state.player.activeJobIds]);
 
   const handleClick = (e: React.MouseEvent) => {
     const canvas = canvasRef.current!;

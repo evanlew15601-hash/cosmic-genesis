@@ -8,10 +8,11 @@ import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROL
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
 import { getMineralColor } from '../game/planets';
+import { getManifestUsed } from '../game/jobs';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-type DockTab = 'services' | 'trade' | 'crew' | 'modules';
+type DockTab = 'services' | 'jobs' | 'trade' | 'crew' | 'modules';
 
 export default function DockOverlay() {
   const { state, actions } = useGame();
@@ -27,7 +28,10 @@ export default function DockOverlay() {
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
   const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-  const cargoUsed = getCargoUsed(player.cargo);
+  const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
+  const manifestUnits = getManifestUsed(activeJobs);
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUnits;
+  const availableJobs = state.jobs.filter(j => j.status === 'available' && j.originStarId === star.id);
 
   const fuelCost = 2;
   const repairCost = 3;
@@ -70,18 +74,24 @@ export default function DockOverlay() {
         )}
 
         {/* Tab bar */}
-        <div className="flex gap-1 mb-3">
-          {(['services', 'trade', 'crew', 'modules'] as DockTab[]).map(t => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`font-display text-[9px] tracking-widest px-3 py-1 border transition-all ${
-                tab === t ? 'border-primary/50 text-primary bg-primary/5' : 'border-border/30 text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t.toUpperCase()}
-            </button>
-          ))}
+        <div className="flex gap-1 mb-3 flex-wrap">
+          {(['services', 'jobs', 'trade', 'crew', 'modules'] as DockTab[]).map(t => {
+            const badge = t === 'jobs' ? availableJobs.length : 0;
+            return (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`relative font-display text-[9px] tracking-widest px-3 py-1 border transition-all ${
+                  tab === t ? 'border-primary/50 text-primary bg-primary/5' : 'border-border/30 text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {t.toUpperCase()}
+                {badge > 0 && (
+                  <span className="ml-1 font-mono text-[8px] text-accent">[{badge}]</span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab content */}
@@ -102,6 +112,91 @@ export default function DockOverlay() {
                 className="w-full text-left font-mono text-[11px] px-2 py-1.5 border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 transition-all">
                 <div className="flex justify-between"><span>▸ SCAN PLANETS ({star.planets} bodies)</span><span className="text-[9px] text-muted-foreground">MINE ORE</span></div>
               </button>
+            )}
+          </div>
+        )}
+
+        {tab === 'jobs' && (
+          <div className="space-y-2 mb-3">
+            {/* Active manifests */}
+            {activeJobs.length > 0 && (
+              <>
+                <p className="font-mono text-[8px] text-muted-foreground/60">ACTIVE MANIFESTS ({manifestUnits} units locked)</p>
+                {activeJobs.map(j => {
+                  const dest = state.stars.find(s => s.id === j.destStarId);
+                  const issuer = state.factions.find(f => f.id === j.factionId);
+                  const isHere = j.destStarId === star.id;
+                  return (
+                    <div key={j.id} className="border border-accent/30 bg-accent/5 px-2 py-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] text-accent">
+                          {j.cargoQty} {j.cargoType.toUpperCase()} → {dest?.name ?? '???'}
+                        </span>
+                        <span className="font-mono text-[9px] text-foreground/60">{j.reward} CR</span>
+                      </div>
+                      <div className="flex items-center justify-between mt-0.5">
+                        <span className="font-mono text-[8px]" style={{ color: issuer ? `hsl(${issuer.color})` : undefined }}>
+                          {issuer?.name ?? 'Client'}
+                        </span>
+                        <div className="flex gap-1">
+                          {!isHere && dest && (
+                            <button onClick={() => { actions.plotCourse(j.destStarId); toast.success(`Course set: ${dest.name}`); }}
+                              className="font-display text-[8px] tracking-widest px-1.5 py-0.5 border border-primary/40 text-primary hover:bg-primary/10">
+                              PLOT
+                            </button>
+                          )}
+                          <button onClick={() => { actions.abandonJob(j.id); toast.error(`Manifest jettisoned`); }}
+                            className="font-display text-[8px] tracking-widest px-1.5 py-0.5 border border-destructive/40 text-destructive hover:bg-destructive/10">
+                            ABANDON
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="h-px bg-border/20 my-2" />
+              </>
+            )}
+
+            <p className="font-mono text-[8px] text-muted-foreground/60">
+              {faction ? `${faction.name.toUpperCase()} JOB BOARD` : 'NO JOBS POSTED HERE'}
+            </p>
+            {availableJobs.length === 0 ? (
+              <p className="font-mono text-[10px] text-muted-foreground/40 text-center py-3">
+                {faction ? 'No contracts posted. Check back later.' : 'Independent station — no faction work.'}
+              </p>
+            ) : (
+              availableJobs.map(j => {
+                const dest = state.stars.find(s => s.id === j.destStarId);
+                const destFaction = dest?.factionId ? state.factions.find(f => f.id === dest.factionId) : null;
+                const dist = dest ? Math.hypot(dest.x - star.x, dest.y - star.y) : 0;
+                const free = effectiveCargoCap - cargoUsed;
+                const canAccept = free >= j.cargoQty;
+                return (
+                  <div key={j.id} className={`border px-2 py-1.5 ${canAccept ? 'border-border/30 hover:border-primary/40' : 'border-destructive/20'}`}>
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="font-mono text-[10px] text-foreground/80">
+                        {j.cargoQty} {j.cargoType.toUpperCase()} → {dest?.name ?? '???'}
+                      </span>
+                      <span className="font-mono text-[10px] text-accent">{j.reward} CR</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[8px] text-muted-foreground">
+                        {Math.round(dist)} ly
+                        {destFaction && <span style={{ color: `hsl(${destFaction.color})` }}> • {destFaction.name}</span>}
+                        {dest && !dest.explored && <span className="text-yellow-500/70"> • UNCHARTED</span>}
+                      </span>
+                      <button onClick={() => { actions.acceptJob(j.id); toast.success(`Accepted: deliver to ${dest?.name}`); }}
+                        disabled={!canAccept}
+                        className={`font-display text-[8px] tracking-widest px-2 py-0.5 border transition-all ${
+                          canAccept ? 'border-primary/40 text-primary hover:bg-primary/10' : 'border-destructive/30 text-destructive/40 cursor-not-allowed'
+                        }`}>
+                        {canAccept ? 'ACCEPT' : 'NO SPACE'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         )}

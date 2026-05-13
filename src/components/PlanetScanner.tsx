@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { getMineralValue, getMineralColor, getPlanetTypeName, getPlanetColor } from '../game/planets';
 import { useGame } from '../game/GameContext';
 import { getCargoUsed } from '../game/cargo';
+import { getManifestUsed } from '../game/jobs';
 import { getModuleEffect } from '../game/crew';
 
 export default function PlanetScanner() {
@@ -17,7 +18,8 @@ export default function PlanetScanner() {
 
   const modEffects = getModuleEffect(state.player.modules);
   const cargoCap = state.player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-  const cargoUsed = getCargoUsed(state.player.cargo);
+  const manifestUnits = getManifestUsed(state.jobs.filter(j => state.player.activeJobIds.includes(j.id)));
+  const cargoUsed = getCargoUsed(state.player.cargo) + manifestUnits;
   const cargoFull = cargoUsed >= cargoCap;
 
   if (!star) return null;

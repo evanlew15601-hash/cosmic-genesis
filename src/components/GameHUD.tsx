@@ -5,6 +5,7 @@ import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/t
 import { useGame } from '../game/GameContext';
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed } from '../game/cargo';
+import { getManifestUsed } from '../game/jobs';
 
 export default function GameHUD() {
   const { state, actions } = useGame();
@@ -14,7 +15,9 @@ export default function GameHUD() {
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
   const effectiveMaxHull = player.maxHull + (modEffects.hullBonus ?? 0);
   const effectiveCargoCap = player.cargoCapacity + (modEffects.cargoBonus ?? 0);
-  const cargoUsed = getCargoUsed(player.cargo);
+  const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
+  const manifestUnits = getManifestUsed(activeJobs);
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUnits;
 
   const selectedStar = state.selectedStarId ? stars.find(s => s.id === state.selectedStarId) ?? null : null;
   const nearestStar = nearestStarId ? stars.find(s => s.id === nearestStarId) ?? null : null;
@@ -71,6 +74,23 @@ export default function GameHUD() {
           )}
         </div>
       </div>
+
+      {/* Active manifests */}
+      {activeJobs.length > 0 && (
+        <div className="absolute top-10 left-32 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[200px]">
+          <p className="font-mono text-[8px] text-muted-foreground/60">MANIFESTS ({activeJobs.length})</p>
+          {activeJobs.slice(0, 3).map(j => {
+            const dest = stars.find(s => s.id === j.destStarId);
+            return (
+              <button key={j.id} onClick={() => actions.plotCourse(j.destStarId)}
+                className="block w-full text-left font-mono text-[9px] text-accent hover:text-primary truncate"
+                title={`Deliver ${j.cargoQty} ${j.cargoType} for ${j.reward} CR`}>
+                ▸ {dest?.name ?? '???'} ({j.cargoQty} {j.cargoType})
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Dock prompt */}
       {canDock && nearestStar && (
