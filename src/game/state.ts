@@ -596,26 +596,23 @@ export function useGameState() {
         if (arrived && nearestId && nearestDist < DOCK_THRESHOLD_EXPORT) {
           const arrStar = prev.stars.find(s => s.id === nearestId);
           if (arrStar) {
-            newLog = [...newLog.slice(-20), `Arrived at ${arrStar.name}. Docking.`];
-            const medicBonus = getCrewBonus(prev.player.crew, 'medic');
-            const healAmount = Math.round(medicBonus * 10);
-            const modEffects = getModuleEffect(prev.player.modules);
-            const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
-            return {
+            // Apply pre-dock state changes (fuel/explored/objective/log) then hand off
+            // to applyDocking for medic heal + job board refresh + auto-delivery.
+            const preDocked: GameState = {
               ...prev,
-              phase: 'docked' as GamePhase,
-              ship: dockAtStar(newShip, nearestId),
+              ship: newShip,
               stars: newStars,
               nearestStarId: nearestId,
-              player: { ...prev.player, fuel: newFuel, starsExplored, hull: Math.min(effectiveMaxHull, prev.player.hull + healAmount) },
+              player: { ...prev.player, fuel: newFuel, starsExplored },
               objective: newObjective,
               tick: newTick,
               lastEncounterTick,
-              log: healAmount > 0 ? [...newLog, `Medic restores +${healAmount} hull.`] : newLog,
+              log: [...newLog.slice(-20), `Arrived at ${arrStar.name}. Docking.`],
               distressBeaconCooldown: false,
               beaconTickSent,
               nearbyDebris: false,
             };
+            return applyDocking(preDocked, nearestId);
           }
         }
 
