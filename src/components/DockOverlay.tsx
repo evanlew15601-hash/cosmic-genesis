@@ -162,7 +162,13 @@ export default function DockOverlay() {
                       </div>
                       <div className="flex items-center justify-between mt-1">
                         <span className="font-mono text-[10px] text-accent">SELL {qty} → {total} CR</span>
-                        <button onClick={() => { actions.sellCargo(item.type, qty); setSellQty(s => { const n = { ...s }; delete n[item.type]; return n; }); }}
+                        <button onClick={() => {
+                          actions.sellCargo(item.type, qty);
+                          setSellQty(s => { const n = { ...s }; delete n[item.type]; return n; });
+                          toast.success(`Sold ${qty} ${item.type.toUpperCase()}`, {
+                            description: `${price} CR/unit • +${total} CR`,
+                          });
+                        }}
                           className="font-display text-[8px] tracking-widest px-2 py-0.5 border border-accent/40 text-accent hover:bg-accent/10 transition-all">
                           SELL
                         </button>
@@ -170,7 +176,19 @@ export default function DockOverlay() {
                     </div>
                   );
                 })}
-                <button onClick={actions.sellAllCargo}
+                <button onClick={() => {
+                  const lines = player.cargo.map(it => {
+                    const p = getSellPrice(it.type, faction);
+                    return { name: it.type, qty: it.quantity, price: p, total: p * it.quantity };
+                  });
+                  const grand = lines.reduce((s, l) => s + l.total, 0);
+                  const units = lines.reduce((s, l) => s + l.qty, 0);
+                  actions.sellAllCargo();
+                  setSellQty({});
+                  toast.success(`Sold ${units} units → +${grand} CR`, {
+                    description: lines.map(l => `${l.qty} ${l.name} @ ${l.price} = ${l.total}`).join(' • '),
+                  });
+                }}
                   className="w-full font-display text-[9px] tracking-widest py-1.5 border border-primary/40 text-primary hover:bg-primary/10 transition-all mt-2">
                   ▸ SELL ALL CARGO
                 </button>
