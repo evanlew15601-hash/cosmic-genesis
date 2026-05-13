@@ -461,7 +461,46 @@ export function useGameState() {
     });
   }, []);
 
-  const hireCrew = useCallback((role: CrewMember['role']) => {
+  // Accept a posted job at the docked station. Reserves cargo space via manifest.
+  const acceptJob = useCallback((jobId: string) => {
+    setState(prev => {
+      if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
+      const job = prev.jobs.find(j => j.id === jobId);
+      if (!job || job.status !== 'available') return prev;
+      if (job.originStarId !== prev.ship.dockedAtStarId) return prev;
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveCapacity = prev.player.cargoCapacity + (modEffects.cargoBonus ?? 0);
+      const manifestUnits = getManifestUsed(prev.jobs.filter(j => prev.player.activeJobIds.includes(j.id)));
+      const used = getCargoUsed(prev.player.cargo) + manifestUnits;
+      if (used + job.cargoQty > effectiveCapacity) {
+        return { ...prev, log: [...prev.log.slice(-20), `⚠ Need ${job.cargoQty} cargo space; only ${effectiveCapacity - used} free.`] };
+      }
+      const dest = prev.stars.find(s => s.id === job.destStarId);
+      return {
+        ...prev,
+        jobs: prev.jobs.map(j => j.id === jobId ? { ...j, status: 'active' as const } : j),
+        player: { ...prev.player, activeJobIds: [...prev.player.activeJobIds, jobId] },
+        log: [...prev.log.slice(-20), `Manifest accepted: ${job.cargoQty} ${job.cargoType} → ${dest?.name ?? '???'} (${job.reward} CR).`],
+      };
+    });
+  }, []);
+
+  // Abandon an active job. Disposition penalty.
+  const abandonJob = useCallback((jobId: string) => {
+    setState(prev => {
+      const job = prev.jobs.find(j => j.id === jobId);
+      if (!job || job.status !== 'active') return prev;
+      return {
+        ...prev,
+        jobs: prev.jobs.filter(j => j.id !== jobId),
+        player: { ...prev.player, activeJobIds: prev.player.activeJobIds.filter(id => id !== jobId) },
+        factions: prev.factions.map(f => f.id === job.factionId
+          ? { ...f, disposition: Math.max(-100, f.disposition - 4) } : f),
+        log: [...prev.log.slice(-20), `Manifest jettisoned. ${prev.factions.find(f => f.id === job.factionId)?.name ?? 'Client'} is displeased.`],
+      };
+    });
+  }, []);
+
     setState(prev => {
       if (prev.phase !== 'docked') return prev;
       if (prev.player.crew.length >= 5) return { ...prev, log: [...prev.log.slice(-20), 'Crew quarters full.'] };
