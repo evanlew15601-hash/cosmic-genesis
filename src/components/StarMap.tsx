@@ -181,13 +181,6 @@ export default function StarMap() {
       }
 
       // Active job destination markers — faction-colored diamonds + labels
-      const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
-      const jobsByDest = new Map<string, typeof activeJobs>();
-      for (const j of activeJobs) {
-        const arr = jobsByDest.get(j.destStarId) ?? [];
-        arr.push(j);
-        jobsByDest.set(j.destStarId, arr);
-      }
       for (const [destId, jobs] of jobsByDest) {
         const dest = stars.find(s => s.id === destId);
         if (!dest) continue;
