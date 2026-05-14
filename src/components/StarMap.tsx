@@ -193,17 +193,26 @@ export default function StarMap() {
         const baseR = Math.max(10, 14 * Math.min(camera.zoom, 2));
         const pulse = baseR + Math.sin(Date.now() * 0.005) * 2;
 
+        const isJobHover = destId === jobHoverDestId;
+
         // Diamond marker
         ctx.save();
         ctx.translate(sx, sy);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = fill;
+        ctx.fillStyle = isJobHover ? `hsla(${fh}, ${fs}, ${fl}, 0.35)` : fill;
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = isJobHover ? 2.5 : 1.5;
         ctx.beginPath();
         ctx.rect(-pulse, -pulse, pulse * 2, pulse * 2);
         ctx.fill();
         ctx.stroke();
+        if (isJobHover) {
+          ctx.strokeStyle = `hsla(${fh}, ${fs}, ${fl}, 0.45)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.rect(-pulse - 4, -pulse - 4, (pulse + 4) * 2, (pulse + 4) * 2);
+          ctx.stroke();
+        }
         ctx.restore();
 
         // Label box: faction tag + JOB count
