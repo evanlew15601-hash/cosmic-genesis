@@ -16,7 +16,23 @@ export default function StarMap() {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hovered, setHovered] = useState<string | null>(null);
   const [followShip, setFollowShip] = useState(true);
+  const [jobHoverDestId, setJobHoverDestId] = useState<string | null>(null);
+  const [jobHoverPos, setJobHoverPos] = useState<{ x: number; y: number } | null>(null);
   const animRef = useRef(0);
+
+  const activeJobs = useMemo(
+    () => state.jobs.filter(j => player.activeJobIds.includes(j.id)),
+    [state.jobs, player.activeJobIds],
+  );
+  const jobsByDest = useMemo(() => {
+    const m = new Map<string, typeof activeJobs>();
+    for (const j of activeJobs) {
+      const arr = m.get(j.destStarId) ?? [];
+      arr.push(j);
+      m.set(j.destStarId, arr);
+    }
+    return m;
+  }, [activeJobs]);
 
   useEffect(() => {
     if (followShip) {
