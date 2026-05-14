@@ -275,7 +275,7 @@ export default function StarMap() {
 
     animRef.current = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(animRef.current); window.removeEventListener('resize', resize); };
-  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel]);
+  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, state.jobs, player.activeJobIds]);
 
   // Mouse handlers
   const handleMouseDown = (e: React.MouseEvent) => { setDragging(true); setDragStart({ x: e.clientX, y: e.clientY }); };
