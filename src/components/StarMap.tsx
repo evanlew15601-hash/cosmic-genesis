@@ -163,6 +163,61 @@ export default function StarMap() {
         }
       }
 
+      // Active job destination markers — faction-colored diamonds + labels
+      const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
+      const jobsByDest = new Map<string, typeof activeJobs>();
+      for (const j of activeJobs) {
+        const arr = jobsByDest.get(j.destStarId) ?? [];
+        arr.push(j);
+        jobsByDest.set(j.destStarId, arr);
+      }
+      for (const [destId, jobs] of jobsByDest) {
+        const dest = stars.find(s => s.id === destId);
+        if (!dest) continue;
+        const { sx, sy } = worldToScreen(dest.x, dest.y, canvas);
+        if (sx < -80 || sx > w + 80 || sy < -80 || sy > h + 80) continue;
+        const faction = factions.find(f => f.id === jobs[0].factionId);
+        const [fh, fs, fl] = (faction?.color ?? '150 80% 60%').split(' ');
+        const stroke = `hsla(${fh}, ${fs}, ${fl}, 0.95)`;
+        const fill = `hsla(${fh}, ${fs}, ${fl}, 0.18)`;
+        const baseR = Math.max(10, 14 * Math.min(camera.zoom, 2));
+        const pulse = baseR + Math.sin(Date.now() * 0.005) * 2;
+
+        // Diamond marker
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.rect(-pulse, -pulse, pulse * 2, pulse * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Label box: faction tag + JOB count
+        const factionLabel = (faction?.name ?? 'JOB').toUpperCase();
+        const countLabel = jobs.length > 1 ? ` ×${jobs.length}` : '';
+        const label = `▸ ${factionLabel}${countLabel}`;
+        ctx.font = "10px 'Share Tech Mono'";
+        ctx.textAlign = 'left';
+        const padX = 5;
+        const padY = 3;
+        const textW = ctx.measureText(label).width;
+        const boxX = sx + pulse + 6;
+        const boxY = sy - 8;
+        ctx.fillStyle = 'rgba(8, 12, 20, 0.85)';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.rect(boxX, boxY, textW + padX * 2, 16);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = `hsla(${fh}, ${fs}, ${Math.min(85, parseFloat(fl) + 15)}%, 1)`;
+        ctx.fillText(label, boxX + padX, boxY + 11 + padY - 3);
+      }
+
       // Course line
       if (ship.courseTarget) {
         const { sx: sx1, sy: sy1 } = worldToScreen(ship.x, ship.y, canvas);
