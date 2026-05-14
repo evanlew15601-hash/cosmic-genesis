@@ -1,8 +1,9 @@
 // StarMap — main galaxy view canvas (uses GameContext, no prop drilling)
 
-import { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { getStarColor, getStarGlow } from '../game/galaxy';
 import { useGame } from '../game/GameContext';
+import { getMineralValue } from '../game/planets';
 
 export default function StarMap() {
   const { state, actions } = useGame();
