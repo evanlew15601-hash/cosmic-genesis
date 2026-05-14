@@ -1,8 +1,9 @@
 // StarMap — main galaxy view canvas (uses GameContext, no prop drilling)
 
-import { useRef, useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { getStarColor, getStarGlow } from '../game/galaxy';
 import { useGame } from '../game/GameContext';
+import { getMineralValue } from '../game/planets';
 
 export default function StarMap() {
   const { state, actions } = useGame();
@@ -15,7 +16,23 @@ export default function StarMap() {
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [hovered, setHovered] = useState<string | null>(null);
   const [followShip, setFollowShip] = useState(true);
+  const [jobHoverDestId, setJobHoverDestId] = useState<string | null>(null);
+  const [jobHoverPos, setJobHoverPos] = useState<{ x: number; y: number } | null>(null);
   const animRef = useRef(0);
+
+  const activeJobs = useMemo(
+    () => state.jobs.filter(j => player.activeJobIds.includes(j.id)),
+    [state.jobs, player.activeJobIds],
+  );
+  const jobsByDest = useMemo(() => {
+    const m = new Map<string, typeof activeJobs>();
+    for (const j of activeJobs) {
+      const arr = m.get(j.destStarId) ?? [];
+      arr.push(j);
+      m.set(j.destStarId, arr);
+    }
+    return m;
+  }, [activeJobs]);
 
   useEffect(() => {
     if (followShip) {
@@ -164,13 +181,6 @@ export default function StarMap() {
       }
 
       // Active job destination markers — faction-colored diamonds + labels
-      const activeJobs = state.jobs.filter(j => player.activeJobIds.includes(j.id));
-      const jobsByDest = new Map<string, typeof activeJobs>();
-      for (const j of activeJobs) {
-        const arr = jobsByDest.get(j.destStarId) ?? [];
-        arr.push(j);
-        jobsByDest.set(j.destStarId, arr);
-      }
       for (const [destId, jobs] of jobsByDest) {
         const dest = stars.find(s => s.id === destId);
         if (!dest) continue;
@@ -183,17 +193,26 @@ export default function StarMap() {
         const baseR = Math.max(10, 14 * Math.min(camera.zoom, 2));
         const pulse = baseR + Math.sin(Date.now() * 0.005) * 2;
 
+        const isJobHover = destId === jobHoverDestId;
+
         // Diamond marker
         ctx.save();
         ctx.translate(sx, sy);
         ctx.rotate(Math.PI / 4);
-        ctx.fillStyle = fill;
+        ctx.fillStyle = isJobHover ? `hsla(${fh}, ${fs}, ${fl}, 0.35)` : fill;
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = isJobHover ? 2.5 : 1.5;
         ctx.beginPath();
         ctx.rect(-pulse, -pulse, pulse * 2, pulse * 2);
         ctx.fill();
         ctx.stroke();
+        if (isJobHover) {
+          ctx.strokeStyle = `hsla(${fh}, ${fs}, ${fl}, 0.45)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.rect(-pulse - 4, -pulse - 4, (pulse + 4) * 2, (pulse + 4) * 2);
+          ctx.stroke();
+        }
         ctx.restore();
 
         // Label box: faction tag + JOB count
@@ -275,7 +294,7 @@ export default function StarMap() {
 
     animRef.current = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(animRef.current); window.removeEventListener('resize', resize); };
-  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, state.jobs, player.activeJobIds]);
+  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, jobsByDest, jobHoverDestId]);
 
   // Mouse handlers
   const handleMouseDown = (e: React.MouseEvent) => { setDragging(true); setDragStart({ x: e.clientX, y: e.clientY }); };
@@ -294,6 +313,19 @@ export default function StarMap() {
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const { wx, wy } = screenToWorld(mx, my, canvas);
+
+    // Job marker hit-test (in world space, with generous radius)
+    let jobHit: string | null = null;
+    let jobHitDist = 22 / camera.zoom;
+    for (const destId of jobsByDest.keys()) {
+      const dest = stars.find(s => s.id === destId);
+      if (!dest) continue;
+      const d = Math.hypot(dest.x - wx, dest.y - wy);
+      if (d < jobHitDist) { jobHitDist = d; jobHit = destId; }
+    }
+    setJobHoverDestId(jobHit);
+    setJobHoverPos(jobHit ? { x: mx, y: my } : null);
+
     let closestId: string | null = null;
     let closestDist = 15 / camera.zoom;
     for (const star of stars) {
@@ -301,19 +333,22 @@ export default function StarMap() {
       if (d < closestDist) { closestDist = d; closestId = star.id; }
     }
     setHovered(closestId);
-    canvas.style.cursor = closestId ? 'pointer' : dragging ? 'grabbing' : 'default';
+    canvas.style.cursor = (closestId || jobHit) ? 'pointer' : dragging ? 'grabbing' : 'default';
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
     if (dragging) {
       const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-      if (moved < 5 && hovered) actions.selectStar(hovered);
+      if (moved < 5 && (hovered || jobHoverDestId)) actions.selectStar(hovered ?? jobHoverDestId);
       else if (moved < 5) { actions.selectStar(null); setFollowShip(true); }
     }
     setDragging(false);
   };
 
-  const handleDoubleClick = () => { if (hovered) { actions.plotCourse(hovered); setFollowShip(true); } };
+  const handleDoubleClick = () => {
+    const target = hovered ?? jobHoverDestId;
+    if (target) { actions.plotCourse(target); setFollowShip(true); }
+  };
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -335,20 +370,76 @@ export default function StarMap() {
   };
   const handleTouchEnd = () => setDragging(false);
 
+  // Tooltip data for hovered job marker
+  const hoveredJobs = jobHoverDestId ? jobsByDest.get(jobHoverDestId) ?? [] : [];
+  const hoveredDestStar = jobHoverDestId ? stars.find(s => s.id === jobHoverDestId) : null;
+
   return (
-    <canvas
-      ref={canvasRef}
-      className="w-full h-full"
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onDoubleClick={handleDoubleClick}
-      onMouseLeave={() => { setDragging(false); setHovered(null); }}
-      onWheel={handleWheel}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      style={{ touchAction: 'none' }}
-    />
+    <div className="relative w-full h-full">
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full"
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onDoubleClick={handleDoubleClick}
+        onMouseLeave={() => { setDragging(false); setHovered(null); setJobHoverDestId(null); setJobHoverPos(null); }}
+        onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{ touchAction: 'none' }}
+      />
+      {jobHoverPos && hoveredDestStar && hoveredJobs.length > 0 && (() => {
+        const faction = factions.find(f => f.id === hoveredJobs[0].factionId);
+        const [fh, fs, fl] = (faction?.color ?? '150 80% 60%').split(' ');
+        const accent = `hsl(${fh}, ${fs}, ${fl})`;
+        const canvas = canvasRef.current;
+        const cw = canvas?.offsetWidth ?? 0;
+        const tipLeft = Math.min(jobHoverPos.x + 16, cw - 272);
+        const tipTop = Math.max(8, jobHoverPos.y + 16);
+        return (
+          <div
+            className="pointer-events-none absolute z-10 w-64 rounded-sm border bg-background/95 p-2 font-mono text-[11px] text-foreground shadow-lg backdrop-blur-sm"
+            style={{ left: tipLeft, top: tipTop, borderColor: accent }}
+          >
+            <div className="mb-1 flex items-center justify-between border-b pb-1" style={{ borderColor: `${accent}55` }}>
+              <span className="text-[10px] uppercase tracking-wider" style={{ color: accent }}>
+                ▸ {faction?.name ?? 'Unknown'}
+              </span>
+              <span className="text-[10px] text-muted-foreground">
+                {hoveredJobs.length} JOB{hoveredJobs.length > 1 ? 'S' : ''}
+              </span>
+            </div>
+            <div className="mb-1 text-[10px] text-muted-foreground">
+              DEST: <span className="text-foreground">{hoveredDestStar.name}</span>
+            </div>
+            <div className="space-y-1.5">
+              {hoveredJobs.slice(0, 4).map(j => {
+                const origin = stars.find(s => s.id === j.originStarId);
+                return (
+                  <div key={j.id} className="rounded-sm border-l-2 pl-1.5" style={{ borderColor: accent }}>
+                    <div className="flex items-center justify-between">
+                      <span className="uppercase">{j.cargoType} ×{j.cargoQty}</span>
+                      <span style={{ color: accent }}>+{j.reward} CR</span>
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {origin?.name ?? '???'} → {hoveredDestStar.name}
+                      {' · base ~'}{getMineralValue(j.cargoType) * j.cargoQty} CR
+                    </div>
+                  </div>
+                );
+              })}
+              {hoveredJobs.length > 4 && (
+                <div className="text-[10px] text-muted-foreground">+{hoveredJobs.length - 4} more…</div>
+              )}
+            </div>
+            <div className="mt-1.5 border-t pt-1 text-[10px] text-muted-foreground" style={{ borderColor: `${accent}33` }}>
+              CLICK: select · DBL-CLICK: plot course
+            </div>
+          </div>
+        );
+      })()}
+    </div>
   );
 }
