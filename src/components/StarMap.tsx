@@ -592,7 +592,7 @@ export default function StarMap() {
                             onClick={() => actions.acceptJob(j.id)}
                             title={!dockedHere ? 'Dock here to accept' : !fits ? 'Insufficient cargo space' : ''}
                           >
-                            {taken ? 'Accepted' : dockedHere ? 'Accept' : 'Dock to accept'}
+                            {taken ? 'Accepted' : !dockedHere ? 'Dock to accept' : !fits ? 'No space' : 'Accept'}
                           </button>
                           {dest && (
                             <button
