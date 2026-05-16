@@ -392,6 +392,14 @@ export default function StarMap() {
   const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
   const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
 
+  // Cargo capacity tracking for accept-job previews
+  const cargoCapacity = player.cargoCapacity + (getModuleEffect(player.modules).cargoBonus ?? 0);
+  const manifestUsed = getManifestUsed(state.jobs.filter(j => player.activeJobIds.includes(j.id)));
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUsed;
+  const cargoFree = Math.max(0, cargoCapacity - cargoUsed);
+  const cargoPct = cargoCapacity > 0 ? cargoUsed / cargoCapacity : 0;
+  const nearCap = cargoPct >= 0.8;
+
   return (
     <div className="relative w-full h-full">
       <canvas
