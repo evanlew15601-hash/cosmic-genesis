@@ -4,6 +4,9 @@ import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { getStarColor, getStarGlow } from '../game/galaxy';
 import { useGame } from '../game/GameContext';
 import { getMineralValue } from '../game/planets';
+import { getCargoUsed } from '../game/cargo';
+import { getModuleEffect } from '../game/crew';
+import { getManifestUsed } from '../game/jobs';
 
 export default function StarMap() {
   const { state, actions } = useGame();
@@ -389,6 +392,14 @@ export default function StarMap() {
   const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
   const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
 
+  // Cargo capacity tracking for accept-job previews
+  const cargoCapacity = player.cargoCapacity + (getModuleEffect(player.modules).cargoBonus ?? 0);
+  const manifestUsed = getManifestUsed(state.jobs.filter(j => player.activeJobIds.includes(j.id)));
+  const cargoUsed = getCargoUsed(player.cargo) + manifestUsed;
+  const cargoFree = Math.max(0, cargoCapacity - cargoUsed);
+  const cargoPct = cargoCapacity > 0 ? cargoUsed / cargoCapacity : 0;
+  const nearCap = cargoPct >= 0.8;
+
   return (
     <div className="relative w-full h-full">
       <canvas
@@ -478,6 +489,31 @@ export default function StarMap() {
               </button>
             </div>
 
+            <div className="mb-2 rounded-sm border border-primary/20 bg-muted/10 p-1.5">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="uppercase tracking-wider text-muted-foreground">Cargo</span>
+                <span className={nearCap ? 'text-amber-400' : 'text-foreground'}>
+                  {cargoUsed}/{cargoCapacity} · {cargoFree} free
+                </span>
+              </div>
+              <div className="mt-1 h-1 w-full overflow-hidden rounded-sm bg-muted/30">
+                <div
+                  className={`h-full transition-all ${cargoPct >= 1 ? 'bg-destructive' : nearCap ? 'bg-amber-400' : 'bg-primary'}`}
+                  style={{ width: `${Math.min(100, cargoPct * 100)}%` }}
+                />
+              </div>
+              {manifestUsed > 0 && (
+                <div className="mt-0.5 text-[10px] text-muted-foreground">
+                  Manifests reserve {manifestUsed} u
+                </div>
+              )}
+              {nearCap && (
+                <div className="mt-0.5 text-[10px] text-amber-400">
+                  ⚠ Near capacity — accepting more may not fit.
+                </div>
+              )}
+            </div>
+
             {selectedActiveJobs.length > 0 && (
               <div className="mb-2">
                 <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -530,6 +566,8 @@ export default function StarMap() {
                     const dest = stars.find(s => s.id === j.destStarId);
                     const accent = accentOf(j.factionId);
                     const taken = player.activeJobIds.includes(j.id);
+                    const fits = cargoFree >= j.cargoQty;
+                    const afterUsed = cargoUsed + j.cargoQty;
                     return (
                       <div key={j.id} className="rounded-sm border-l-2 bg-muted/10 p-1.5 pl-2" style={{ borderColor: accent }}>
                         <div className="flex items-center justify-between">
@@ -542,14 +580,19 @@ export default function StarMap() {
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'}
                         </div>
+                        <div className={`text-[10px] ${!fits ? 'text-destructive' : afterUsed / cargoCapacity >= 0.8 ? 'text-amber-400' : 'text-muted-foreground'}`}>
+                          {fits
+                            ? `Cargo after: ${afterUsed}/${cargoCapacity}`
+                            : `⚠ Needs ${j.cargoQty} u · only ${cargoFree} free`}
+                        </div>
                         <div className="mt-1 flex gap-1">
                           <button
-                            disabled={!dockedHere || taken}
+                            disabled={!dockedHere || taken || !fits}
                             className="flex-1 rounded-sm border border-primary/40 px-1.5 py-0.5 text-[10px] uppercase hover:bg-primary/10 disabled:opacity-40 disabled:hover:bg-transparent"
                             onClick={() => actions.acceptJob(j.id)}
-                            title={!dockedHere ? 'Dock here to accept' : ''}
+                            title={!dockedHere ? 'Dock here to accept' : !fits ? 'Insufficient cargo space' : ''}
                           >
-                            {taken ? 'Accepted' : dockedHere ? 'Accept' : 'Dock to accept'}
+                            {taken ? 'Accepted' : !dockedHere ? 'Dock to accept' : !fits ? 'No space' : 'Accept'}
                           </button>
                           {dest && (
                             <button
