@@ -566,6 +566,8 @@ export default function StarMap() {
                     const dest = stars.find(s => s.id === j.destStarId);
                     const accent = accentOf(j.factionId);
                     const taken = player.activeJobIds.includes(j.id);
+                    const fits = cargoFree >= j.cargoQty;
+                    const afterUsed = cargoUsed + j.cargoQty;
                     return (
                       <div key={j.id} className="rounded-sm border-l-2 bg-muted/10 p-1.5 pl-2" style={{ borderColor: accent }}>
                         <div className="flex items-center justify-between">
@@ -578,12 +580,17 @@ export default function StarMap() {
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'}
                         </div>
+                        <div className={`text-[10px] ${!fits ? 'text-destructive' : afterUsed / cargoCapacity >= 0.8 ? 'text-amber-400' : 'text-muted-foreground'}`}>
+                          {fits
+                            ? `Cargo after: ${afterUsed}/${cargoCapacity}`
+                            : `⚠ Needs ${j.cargoQty} u · only ${cargoFree} free`}
+                        </div>
                         <div className="mt-1 flex gap-1">
                           <button
-                            disabled={!dockedHere || taken}
+                            disabled={!dockedHere || taken || !fits}
                             className="flex-1 rounded-sm border border-primary/40 px-1.5 py-0.5 text-[10px] uppercase hover:bg-primary/10 disabled:opacity-40 disabled:hover:bg-transparent"
                             onClick={() => actions.acceptJob(j.id)}
-                            title={!dockedHere ? 'Dock here to accept' : ''}
+                            title={!dockedHere ? 'Dock here to accept' : !fits ? 'Insufficient cargo space' : ''}
                           >
                             {taken ? 'Accepted' : dockedHere ? 'Accept' : 'Dock to accept'}
                           </button>
