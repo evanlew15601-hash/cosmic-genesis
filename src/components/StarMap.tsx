@@ -374,6 +374,21 @@ export default function StarMap() {
   const hoveredJobs = jobHoverDestId ? jobsByDest.get(jobHoverDestId) ?? [] : [];
   const hoveredDestStar = jobHoverDestId ? stars.find(s => s.id === jobHoverDestId) : null;
 
+  // Side panel: jobs related to the selected star
+  const selectedStar = selectedStarId ? stars.find(s => s.id === selectedStarId) ?? null : null;
+  const selectedActiveJobs = useMemo(
+    () => (selectedStarId ? activeJobs.filter(j => j.destStarId === selectedStarId) : []),
+    [activeJobs, selectedStarId],
+  );
+  const selectedAvailableJobs = useMemo(
+    () => (selectedStarId
+      ? state.jobs.filter(j => j.status === 'available' && j.originStarId === selectedStarId)
+      : []),
+    [state.jobs, selectedStarId],
+  );
+  const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
+  const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
+
   return (
     <div className="relative w-full h-full">
       <canvas
