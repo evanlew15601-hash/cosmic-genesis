@@ -4,6 +4,9 @@ import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { getStarColor, getStarGlow } from '../game/galaxy';
 import { useGame } from '../game/GameContext';
 import { getMineralValue } from '../game/planets';
+import { getCargoUsed } from '../game/cargo';
+import { getModuleEffect } from '../game/crew';
+import { getManifestUsed } from '../game/jobs';
 
 export default function StarMap() {
   const { state, actions } = useGame();
