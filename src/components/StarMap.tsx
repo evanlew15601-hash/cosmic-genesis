@@ -374,6 +374,21 @@ export default function StarMap() {
   const hoveredJobs = jobHoverDestId ? jobsByDest.get(jobHoverDestId) ?? [] : [];
   const hoveredDestStar = jobHoverDestId ? stars.find(s => s.id === jobHoverDestId) : null;
 
+  // Side panel: jobs related to the selected star
+  const selectedStar = selectedStarId ? stars.find(s => s.id === selectedStarId) ?? null : null;
+  const selectedActiveJobs = useMemo(
+    () => (selectedStarId ? activeJobs.filter(j => j.destStarId === selectedStarId) : []),
+    [activeJobs, selectedStarId],
+  );
+  const selectedAvailableJobs = useMemo(
+    () => (selectedStarId
+      ? state.jobs.filter(j => j.status === 'available' && j.originStarId === selectedStarId)
+      : []),
+    [state.jobs, selectedStarId],
+  );
+  const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
+  const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
+
   return (
     <div className="relative w-full h-full">
       <canvas
@@ -437,6 +452,121 @@ export default function StarMap() {
             <div className="mt-1.5 border-t pt-1 text-[10px] text-muted-foreground" style={{ borderColor: `${accent}33` }}>
               CLICK: select · DBL-CLICK: plot course
             </div>
+          </div>
+        );
+      })()}
+
+      {showJobsPanel && selectedStar && (() => {
+        const factionOf = (id: string) => factions.find(f => f.id === id);
+        const accentOf = (fid: string) => {
+          const f = factionOf(fid);
+          const [h, s, l] = (f?.color ?? '150 80% 60%').split(' ');
+          return `hsl(${h}, ${s}, ${l})`;
+        };
+        return (
+          <div className="pointer-events-auto absolute right-2 top-2 z-20 w-72 max-h-[calc(100%-1rem)] overflow-y-auto rounded-sm border border-primary/40 bg-background/95 p-2 font-mono text-[11px] text-foreground shadow-lg backdrop-blur-sm">
+            <div className="mb-2 flex items-center justify-between border-b border-primary/30 pb-1">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-primary">▸ Jobs</div>
+                <div className="text-foreground">{selectedStar.name}</div>
+              </div>
+              <button
+                className="text-[10px] text-muted-foreground hover:text-foreground"
+                onClick={() => actions.selectStar(null)}
+              >
+                ✕
+              </button>
+            </div>
+
+            {selectedActiveJobs.length > 0 && (
+              <div className="mb-2">
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Active deliveries ({selectedActiveJobs.length})
+                </div>
+                <div className="space-y-1.5">
+                  {selectedActiveJobs.map(j => {
+                    const origin = stars.find(s => s.id === j.originStarId);
+                    const accent = accentOf(j.factionId);
+                    return (
+                      <div key={j.id} className="rounded-sm border-l-2 bg-muted/20 p-1.5 pl-2" style={{ borderColor: accent }}>
+                        <div className="flex items-center justify-between">
+                          <span className="uppercase">{j.cargoType} ×{j.cargoQty}</span>
+                          <span style={{ color: accent }}>+{j.reward} CR</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {origin?.name ?? '???'} → {selectedStar.name}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {factionOf(j.factionId)?.name ?? 'Client'} · base ~{getMineralValue(j.cargoType) * j.cargoQty} CR
+                        </div>
+                        <div className="mt-1 flex gap-1">
+                          <button
+                            className="flex-1 rounded-sm border border-primary/40 px-1.5 py-0.5 text-[10px] uppercase hover:bg-primary/10"
+                            onClick={() => { actions.plotCourse(j.destStarId); setFollowShip(true); }}
+                          >
+                            Track
+                          </button>
+                          <button
+                            className="flex-1 rounded-sm border border-destructive/40 px-1.5 py-0.5 text-[10px] uppercase text-destructive hover:bg-destructive/10"
+                            onClick={() => actions.abandonJob(j.id)}
+                          >
+                            Abandon
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {selectedAvailableJobs.length > 0 && (
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Available here ({selectedAvailableJobs.length})
+                </div>
+                <div className="space-y-1.5">
+                  {selectedAvailableJobs.map(j => {
+                    const dest = stars.find(s => s.id === j.destStarId);
+                    const accent = accentOf(j.factionId);
+                    const taken = player.activeJobIds.includes(j.id);
+                    return (
+                      <div key={j.id} className="rounded-sm border-l-2 bg-muted/10 p-1.5 pl-2" style={{ borderColor: accent }}>
+                        <div className="flex items-center justify-between">
+                          <span className="uppercase">{j.cargoType} ×{j.cargoQty}</span>
+                          <span style={{ color: accent }}>+{j.reward} CR</span>
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {selectedStar.name} → {dest?.name ?? '???'}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          {factionOf(j.factionId)?.name ?? 'Client'}
+                        </div>
+                        <div className="mt-1 flex gap-1">
+                          <button
+                            disabled={!dockedHere || taken}
+                            className="flex-1 rounded-sm border border-primary/40 px-1.5 py-0.5 text-[10px] uppercase hover:bg-primary/10 disabled:opacity-40 disabled:hover:bg-transparent"
+                            onClick={() => actions.acceptJob(j.id)}
+                            title={!dockedHere ? 'Dock here to accept' : ''}
+                          >
+                            {taken ? 'Accepted' : dockedHere ? 'Accept' : 'Dock to accept'}
+                          </button>
+                          {dest && (
+                            <button
+                              className="rounded-sm border border-primary/40 px-1.5 py-0.5 text-[10px] uppercase hover:bg-primary/10"
+                              onClick={() => { actions.selectStar(dest.id); }}
+                              title="View destination"
+                            >
+                              Dest
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}
