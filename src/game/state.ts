@@ -265,7 +265,7 @@ export function useGameState() {
   }, []);
 
   const undockFromStar = useCallback(() => {
-    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), showPlanetScanner: false, log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
+    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), showPlanetScanner: false, recentDeliveries: null, log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
   }, []);
 
   const resolveEncounterChoice = useCallback((choiceIndex: number) => {
