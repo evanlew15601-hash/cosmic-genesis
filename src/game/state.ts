@@ -116,6 +116,7 @@ function createInitialState(seed: number): GameState {
     showPlanetScanner: false,
     jobs: [],
     jobBoardsBuilt: {},
+    recentDeliveries: null,
   };
 }
 
