@@ -97,11 +97,14 @@ export default function GameHUD() {
           <p className="font-mono text-[8px] text-muted-foreground/60">MANIFESTS ({activeJobs.length})</p>
           {activeJobs.slice(0, 3).map(j => {
             const dest = stars.find(s => s.id === j.destStarId);
+            const dockedHere = ship.dockedAtStarId === j.destStarId;
+            const closeToDest = !dockedHere && nearestStarId === j.destStarId && nearestDist < DOCK_THRESHOLD_EXPORT;
+            const deliverHere = dockedHere || closeToDest;
             return (
               <button key={j.id} onClick={() => actions.plotCourse(j.destStarId)}
-                className="block w-full text-left font-mono text-[9px] text-accent hover:text-primary truncate"
+                className={`block w-full text-left font-mono text-[9px] truncate ${deliverHere ? 'text-accent animate-pulse' : 'text-accent/80 hover:text-primary'}`}
                 title={`Deliver ${j.cargoQty} ${j.cargoType} for ${j.reward} CR`}>
-                ▸ {dest?.name ?? '???'} ({j.cargoQty} {j.cargoType})
+                {deliverHere ? '◆ DELIVER HERE: ' : '▸ '}{dest?.name ?? '???'} ({j.cargoQty} {j.cargoType})
               </button>
             );
           })}
