@@ -57,6 +57,12 @@ export interface GameState {
   showPlanetScanner: boolean;
   jobs: Job[];
   jobBoardsBuilt: Record<string, number>; // starId -> tick last refreshed
+  recentDeliveries: {
+    starId: string;
+    tick: number;
+    items: { jobId: string; cargoType: string; cargoQty: number; reward: number; factionName: string }[];
+    totalCredits: number;
+  } | null;
 }
 
 const DEFAULT_SEED = 42;
