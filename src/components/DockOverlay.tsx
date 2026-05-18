@@ -61,6 +61,25 @@ export default function DockOverlay() {
           </div>
         </div>
 
+        {/* Recent deliveries — prominent confirmation that jobs were completed */}
+        {state.recentDeliveries && state.recentDeliveries.starId === star.id && (
+          <div className="mb-3 px-2 py-1.5 border border-accent/60 bg-accent/10 rounded-sm">
+            <div className="flex items-center justify-between mb-1">
+              <p className="font-display text-[9px] tracking-widest text-accent">
+                ◆ DELIVERIES COMPLETED ({state.recentDeliveries.items.length})
+              </p>
+              <p className="font-mono text-[10px] text-accent">+{state.recentDeliveries.totalCredits} CR</p>
+            </div>
+            <div className="space-y-0.5">
+              {state.recentDeliveries.items.map(d => (
+                <p key={d.jobId} className="font-mono text-[9px] text-foreground/80">
+                  ▸ {d.cargoQty} {d.cargoType.toUpperCase()} → {d.factionName} <span className="text-accent">+{d.reward} CR</span>
+                </p>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Faction dialogue — UQM-style greeting */}
         {dialogue && (
           <div className="mb-3 px-2 py-1.5 border-l-2" style={{ borderColor: `hsl(${faction!.color})` }}>

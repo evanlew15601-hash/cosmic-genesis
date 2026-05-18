@@ -1,5 +1,7 @@
 // GameHUD — minimal cockpit overlay with crew indicators (uses GameContext)
 
+import { useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { getStarColor } from '../game/galaxy';
 import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/travel';
 import { useGame } from '../game/GameContext';
@@ -10,6 +12,20 @@ import { getManifestUsed } from '../game/jobs';
 export default function GameHUD() {
   const { state, actions } = useGame();
   const { player, ship, stars, factions, objective, log, nearestStarId } = state;
+
+  // Toast deliveries when the docking transition produces a recentDeliveries payload
+  const lastDeliveryTickRef = useRef<number | null>(null);
+  useEffect(() => {
+    const rd = state.recentDeliveries;
+    if (!rd) { lastDeliveryTickRef.current = null; return; }
+    if (lastDeliveryTickRef.current === rd.tick) return;
+    lastDeliveryTickRef.current = rd.tick;
+    const summary = rd.items.map(d => `${d.cargoQty} ${d.cargoType}`).join(', ');
+    toast.success(`◆ Delivered ${rd.items.length} job${rd.items.length > 1 ? 's' : ''}: +${rd.totalCredits} CR`, {
+      description: summary,
+    });
+  }, [state.recentDeliveries]);
+
 
   const modEffects = getModuleEffect(player.modules);
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
@@ -81,11 +97,14 @@ export default function GameHUD() {
           <p className="font-mono text-[8px] text-muted-foreground/60">MANIFESTS ({activeJobs.length})</p>
           {activeJobs.slice(0, 3).map(j => {
             const dest = stars.find(s => s.id === j.destStarId);
+            const dockedHere = ship.dockedAtStarId === j.destStarId;
+            const closeToDest = !dockedHere && nearestStarId === j.destStarId && nearestDist < DOCK_THRESHOLD_EXPORT;
+            const deliverHere = dockedHere || closeToDest;
             return (
               <button key={j.id} onClick={() => actions.plotCourse(j.destStarId)}
-                className="block w-full text-left font-mono text-[9px] text-accent hover:text-primary truncate"
+                className={`block w-full text-left font-mono text-[9px] truncate ${deliverHere ? 'text-accent animate-pulse' : 'text-accent/80 hover:text-primary'}`}
                 title={`Deliver ${j.cargoQty} ${j.cargoType} for ${j.reward} CR`}>
-                ▸ {dest?.name ?? '???'} ({j.cargoQty} {j.cargoType})
+                {deliverHere ? '◆ DELIVER HERE: ' : '▸ '}{dest?.name ?? '???'} ({j.cargoQty} {j.cargoType})
               </button>
             );
           })}

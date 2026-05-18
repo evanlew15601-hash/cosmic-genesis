@@ -76,23 +76,52 @@ export function tickShipPhysics(
 
   let { x, y, vx, vy, heading, distanceAccum, courseTarget, autopilot } = ship;
 
-  // Autopilot: compute heading toward target (UQM autopilot pattern)
+  // Autopilot: compute heading toward target, with proper alignment + braking.
+  // Avoids "slingshot" overshoot by cutting thrust (or counter-thrusting) when
+  // approaching the target or when not aligned with the desired heading.
   if (autopilot && courseTarget) {
     const dx = courseTarget.x - x;
     const dy = courseTarget.y - y;
+    const distToTarget = Math.hypot(dx, dy);
     const targetAngle = Math.atan2(dy, dx);
-    
+
+    // Steer toward target
     let angleDiff = targetAngle - heading;
     while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
     while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
-    
+
     const maxTurn = COURSE_CORRECTION_RATE * dt;
     if (Math.abs(angleDiff) < maxTurn) {
       heading = targetAngle;
+      angleDiff = 0;
     } else {
       heading += Math.sign(angleDiff) * maxTurn;
     }
-    thrustInput = true;
+
+    // Current velocity along the target vector (positive = closing distance)
+    const speed = Math.hypot(vx, vy);
+    const vTowardTarget = distToTarget > 0 ? (vx * dx + vy * dy) / distToTarget : 0;
+
+    // Braking distance for the closing component
+    const brakeDist = (vTowardTarget * vTowardTarget) / (2 * THRUST_POWER);
+    // Add a small margin so we settle short of the target instead of overshooting
+    const needsBrake = vTowardTarget > 0 && distToTarget <= brakeDist + ARRIVAL_THRESHOLD * 2;
+
+    if (Math.abs(angleDiff) > Math.PI / 3) {
+      // Too far off heading — turn in place, don't thrust
+      thrustInput = false;
+    } else if (needsBrake) {
+      // Close enough that we need to bleed off speed
+      if (speed > 4) {
+        // Flip heading to retro-thrust against current velocity
+        heading = Math.atan2(-vy, -vx);
+        thrustInput = true;
+      } else {
+        thrustInput = false;
+      }
+    } else {
+      thrustInput = Math.abs(angleDiff) < Math.PI / 4;
+    }
   } else {
     heading += turnInput * 3.0 * dt;
   }

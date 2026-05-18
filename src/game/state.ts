@@ -57,6 +57,12 @@ export interface GameState {
   showPlanetScanner: boolean;
   jobs: Job[];
   jobBoardsBuilt: Record<string, number>; // starId -> tick last refreshed
+  recentDeliveries: {
+    starId: string;
+    tick: number;
+    items: { jobId: string; cargoType: string; cargoQty: number; reward: number; factionName: string }[];
+    totalCredits: number;
+  } | null;
 }
 
 const DEFAULT_SEED = 42;
@@ -110,6 +116,7 @@ function createInitialState(seed: number): GameState {
     showPlanetScanner: false,
     jobs: [],
     jobBoardsBuilt: {},
+    recentDeliveries: null,
   };
 }
 
@@ -172,20 +179,28 @@ export function useGameState() {
     let activeJobIds = prev.player.activeJobIds;
     let factions = prev.factions;
     const deliveryLogs: string[] = [];
+    const deliveryItems: { jobId: string; cargoType: string; cargoQty: number; reward: number; factionName: string }[] = [];
+    let deliveredCredits = 0;
     const deliveries = getJobsToDeliver(jobs, starId);
     for (const job of deliveries) {
       credits += job.reward;
+      deliveredCredits += job.reward;
       activeJobIds = activeJobIds.filter(id => id !== job.id);
+      const factionName = prev.factions.find(f => f.id === job.factionId)?.name ?? 'Client';
       factions = factions.map(f => f.id === job.factionId
         ? { ...f, disposition: Math.min(100, f.disposition + job.dispositionReward) }
         : f);
-      deliveryLogs.push(`◆ Delivered ${job.cargoQty} ${job.cargoType} for ${prev.factions.find(f => f.id === job.factionId)?.name ?? 'client'}. +${job.reward} CR.`);
+      deliveryLogs.push(`◆ Delivered ${job.cargoQty} ${job.cargoType} for ${factionName}. +${job.reward} CR.`);
+      deliveryItems.push({ jobId: job.id, cargoType: job.cargoType, cargoQty: job.cargoQty, reward: job.reward, factionName });
       jobs = jobs.map(j => j.id === job.id ? { ...j, status: 'completed' as const } : j);
     }
     // Drop completed jobs from the pool
     jobs = jobs.filter(j => j.status !== 'completed');
 
     const healLog = healAmount > 0 ? ` Medic restores +${healAmount} hull.` : '';
+    const recentDeliveries = deliveryItems.length > 0
+      ? { starId, tick: prev.tick, items: deliveryItems, totalCredits: deliveredCredits }
+      : null;
 
     return {
       ...prev,
@@ -195,6 +210,7 @@ export function useGameState() {
       factions,
       jobs,
       jobBoardsBuilt: boards,
+      recentDeliveries,
       log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs],
     };
   }, []);
@@ -249,7 +265,7 @@ export function useGameState() {
   }, []);
 
   const undockFromStar = useCallback(() => {
-    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), showPlanetScanner: false, log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
+    setState(prev => ({ ...prev, phase: 'galaxy', ship: undock(prev.ship), showPlanetScanner: false, recentDeliveries: null, log: [...prev.log.slice(-20), 'Departing. Engines online.'] }));
   }, []);
 
   const resolveEncounterChoice = useCallback((choiceIndex: number) => {
