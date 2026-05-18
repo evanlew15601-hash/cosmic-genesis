@@ -1,5 +1,7 @@
 // GameHUD — minimal cockpit overlay with crew indicators (uses GameContext)
 
+import { useEffect, useRef } from 'react';
+import { toast } from 'sonner';
 import { getStarColor } from '../game/galaxy';
 import { getSpeedFraction, calcFuelCost, DOCK_THRESHOLD_EXPORT } from '../game/travel';
 import { useGame } from '../game/GameContext';
@@ -10,6 +12,20 @@ import { getManifestUsed } from '../game/jobs';
 export default function GameHUD() {
   const { state, actions } = useGame();
   const { player, ship, stars, factions, objective, log, nearestStarId } = state;
+
+  // Toast deliveries when the docking transition produces a recentDeliveries payload
+  const lastDeliveryTickRef = useRef<number | null>(null);
+  useEffect(() => {
+    const rd = state.recentDeliveries;
+    if (!rd) { lastDeliveryTickRef.current = null; return; }
+    if (lastDeliveryTickRef.current === rd.tick) return;
+    lastDeliveryTickRef.current = rd.tick;
+    const summary = rd.items.map(d => `${d.cargoQty} ${d.cargoType}`).join(', ');
+    toast.success(`◆ Delivered ${rd.items.length} job${rd.items.length > 1 ? 's' : ''}: +${rd.totalCredits} CR`, {
+      description: summary,
+    });
+  }, [state.recentDeliveries]);
+
 
   const modEffects = getModuleEffect(player.modules);
   const effectiveMaxFuel = player.maxFuel + (modEffects.fuelBonus ?? 0);
