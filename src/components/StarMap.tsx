@@ -587,7 +587,7 @@ export default function StarMap() {
                           <span style={{ color: accent }}>+{j.reward} CR</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          {origin?.name ?? '???'} → {selectedStar.name}
+                          {origin?.name ?? '???'} → {selectedStar?.name}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'} · base ~{getMineralValue(j.cargoType) * j.cargoQty} CR
@@ -632,7 +632,7 @@ export default function StarMap() {
                           <span style={{ color: accent }}>+{j.reward} CR</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          {selectedStar.name} → {dest?.name ?? '???'}
+                          {selectedStar?.name} → {dest?.name ?? '???'}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'}
