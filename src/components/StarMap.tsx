@@ -389,7 +389,28 @@ export default function StarMap() {
       : []),
     [state.jobs, selectedStarId],
   );
-  const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
+
+  // "Current" star = where the ship is docked, or the nearest star within dock range.
+  const DOCK_RANGE = 6; // matches travel.DOCK_THRESHOLD; small overestimate is fine for UI gate
+  const currentStarId = useMemo(() => {
+    if (ship.dockedAtStarId) return ship.dockedAtStarId;
+    if (!state.nearestStarId) return null;
+    const ns = stars.find(s => s.id === state.nearestStarId);
+    if (!ns) return null;
+    return Math.hypot(ns.x - ship.x, ns.y - ship.y) < DOCK_RANGE ? ns.id : null;
+  }, [ship.dockedAtStarId, ship.x, ship.y, state.nearestStarId, stars]);
+  const currentStar = currentStarId ? stars.find(s => s.id === currentStarId) ?? null : null;
+  const deliverableJobs = useMemo(
+    () => (currentStarId ? activeJobs.filter(j => j.destStarId === currentStarId) : []),
+    [activeJobs, currentStarId],
+  );
+  const canDeliverNow = deliverableJobs.length > 0 && state.phase !== 'docked';
+  const deliverableTotal = deliverableJobs.reduce((s, j) => s + j.reward, 0);
+
+  const showJobsPanel =
+    (!!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0))
+    || canDeliverNow;
+
   const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
 
   // Cargo capacity tracking for accept-job previews
@@ -467,19 +488,20 @@ export default function StarMap() {
         );
       })()}
 
-      {showJobsPanel && selectedStar && (() => {
+      {showJobsPanel && (() => {
         const factionOf = (id: string) => factions.find(f => f.id === id);
         const accentOf = (fid: string) => {
           const f = factionOf(fid);
           const [h, s, l] = (f?.color ?? '150 80% 60%').split(' ');
           return `hsl(${h}, ${s}, ${l})`;
         };
+        const headerStar = selectedStar ?? currentStar;
         return (
           <div className="pointer-events-auto absolute right-2 top-2 z-20 w-72 max-h-[calc(100%-1rem)] overflow-y-auto rounded-sm border border-primary/40 bg-background/95 p-2 font-mono text-[11px] text-foreground shadow-lg backdrop-blur-sm">
             <div className="mb-2 flex items-center justify-between border-b border-primary/30 pb-1">
               <div>
                 <div className="text-[10px] uppercase tracking-wider text-primary">▸ Jobs</div>
-                <div className="text-foreground">{selectedStar.name}</div>
+                <div className="text-foreground">{headerStar?.name ?? '—'}</div>
               </div>
               <button
                 className="text-[10px] text-muted-foreground hover:text-foreground"
@@ -489,30 +511,65 @@ export default function StarMap() {
               </button>
             </div>
 
-            <div className="mb-2 rounded-sm border border-primary/20 bg-muted/10 p-1.5">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="uppercase tracking-wider text-muted-foreground">Cargo</span>
-                <span className={nearCap ? 'text-amber-400' : 'text-foreground'}>
-                  {cargoUsed}/{cargoCapacity} · {cargoFree} free
-                </span>
-              </div>
-              <div className="mt-1 h-1 w-full overflow-hidden rounded-sm bg-muted/30">
-                <div
-                  className={`h-full transition-all ${cargoPct >= 1 ? 'bg-destructive' : nearCap ? 'bg-amber-400' : 'bg-primary'}`}
-                  style={{ width: `${Math.min(100, cargoPct * 100)}%` }}
-                />
-              </div>
-              {manifestUsed > 0 && (
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
-                  Manifests reserve {manifestUsed} u
+            {canDeliverNow && currentStar && (
+              <div className="mb-2 rounded-sm border border-emerald-400/50 bg-emerald-400/10 p-1.5">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wider text-emerald-300">
+                    ◆ Deliverable here ({deliverableJobs.length})
+                  </span>
+                  <span className="text-[10px] text-emerald-300">+{deliverableTotal} CR</span>
                 </div>
-              )}
-              {nearCap && (
-                <div className="mt-0.5 text-[10px] text-amber-400">
-                  ⚠ Near capacity — accepting more may not fit.
+                <div className="space-y-1 mb-1.5">
+                  {deliverableJobs.map(j => {
+                    const accent = accentOf(j.factionId);
+                    return (
+                      <div key={j.id} className="flex items-center justify-between border-l-2 pl-1.5 text-[10px]" style={{ borderColor: accent }}>
+                        <span className="uppercase">{j.cargoType} ×{j.cargoQty}</span>
+                        <span className="text-muted-foreground">
+                          {factionOf(j.factionId)?.name ?? 'Client'} · +{j.reward} CR
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
+                <button
+                  className="w-full rounded-sm border border-emerald-400/60 bg-emerald-400/20 px-1.5 py-1 text-[10px] uppercase tracking-wider text-emerald-200 hover:bg-emerald-400/30"
+                  onClick={() => actions.dockAtNearestStar()}
+                  title="Dock at this station to complete all deliveries"
+                >
+                  ▸ Deliver All ({deliverableJobs.length}) · +{deliverableTotal} CR
+                </button>
+              </div>
+            )}
+
+            {selectedStar && (
+              <div className="mb-2 rounded-sm border border-primary/20 bg-muted/10 p-1.5">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="uppercase tracking-wider text-muted-foreground">Cargo</span>
+                  <span className={nearCap ? 'text-amber-400' : 'text-foreground'}>
+                    {cargoUsed}/{cargoCapacity} · {cargoFree} free
+                  </span>
+                </div>
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-sm bg-muted/30">
+                  <div
+                    className={`h-full transition-all ${cargoPct >= 1 ? 'bg-destructive' : nearCap ? 'bg-amber-400' : 'bg-primary'}`}
+                    style={{ width: `${Math.min(100, cargoPct * 100)}%` }}
+                  />
+                </div>
+                {manifestUsed > 0 && (
+                  <div className="mt-0.5 text-[10px] text-muted-foreground">
+                    Manifests reserve {manifestUsed} u
+                  </div>
+                )}
+                {nearCap && (
+                  <div className="mt-0.5 text-[10px] text-amber-400">
+                    ⚠ Near capacity — accepting more may not fit.
+                  </div>
+                )}
+              </div>
+            )}
+
+
 
             {selectedActiveJobs.length > 0 && (
               <div className="mb-2">
@@ -530,7 +587,7 @@ export default function StarMap() {
                           <span style={{ color: accent }}>+{j.reward} CR</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          {origin?.name ?? '???'} → {selectedStar.name}
+                          {origin?.name ?? '???'} → {selectedStar?.name}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'} · base ~{getMineralValue(j.cargoType) * j.cargoQty} CR
@@ -575,7 +632,7 @@ export default function StarMap() {
                           <span style={{ color: accent }}>+{j.reward} CR</span>
                         </div>
                         <div className="text-[10px] text-muted-foreground">
-                          {selectedStar.name} → {dest?.name ?? '???'}
+                          {selectedStar?.name} → {dest?.name ?? '???'}
                         </div>
                         <div className="text-[10px] text-muted-foreground">
                           {factionOf(j.factionId)?.name ?? 'Client'}
