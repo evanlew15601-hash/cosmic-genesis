@@ -569,30 +569,7 @@ export default function StarMap() {
               </div>
             )}
 
-            <div className="mb-2 rounded-sm border border-primary/20 bg-muted/10 p-1.5">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="uppercase tracking-wider text-muted-foreground">Cargo</span>
-                <span className={nearCap ? 'text-amber-400' : 'text-foreground'}>
-                  {cargoUsed}/{cargoCapacity} · {cargoFree} free
-                </span>
-              </div>
-              <div className="mt-1 h-1 w-full overflow-hidden rounded-sm bg-muted/30">
-                <div
-                  className={`h-full transition-all ${cargoPct >= 1 ? 'bg-destructive' : nearCap ? 'bg-amber-400' : 'bg-primary'}`}
-                  style={{ width: `${Math.min(100, cargoPct * 100)}%` }}
-                />
-              </div>
-              {manifestUsed > 0 && (
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
-                  Manifests reserve {manifestUsed} u
-                </div>
-              )}
-              {nearCap && (
-                <div className="mt-0.5 text-[10px] text-amber-400">
-                  ⚠ Near capacity — accepting more may not fit.
-                </div>
-              )}
-            </div>
+
 
             {selectedActiveJobs.length > 0 && (
               <div className="mb-2">
