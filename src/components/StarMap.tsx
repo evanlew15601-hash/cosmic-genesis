@@ -389,7 +389,28 @@ export default function StarMap() {
       : []),
     [state.jobs, selectedStarId],
   );
-  const showJobsPanel = !!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0);
+
+  // "Current" star = where the ship is docked, or the nearest star within dock range.
+  const DOCK_RANGE = 6; // matches travel.DOCK_THRESHOLD; small overestimate is fine for UI gate
+  const currentStarId = useMemo(() => {
+    if (ship.dockedAtStarId) return ship.dockedAtStarId;
+    if (!state.nearestStarId) return null;
+    const ns = stars.find(s => s.id === state.nearestStarId);
+    if (!ns) return null;
+    return Math.hypot(ns.x - ship.x, ns.y - ship.y) < DOCK_RANGE ? ns.id : null;
+  }, [ship.dockedAtStarId, ship.x, ship.y, state.nearestStarId, stars]);
+  const currentStar = currentStarId ? stars.find(s => s.id === currentStarId) ?? null : null;
+  const deliverableJobs = useMemo(
+    () => (currentStarId ? activeJobs.filter(j => j.destStarId === currentStarId) : []),
+    [activeJobs, currentStarId],
+  );
+  const canDeliverNow = deliverableJobs.length > 0 && state.phase !== 'docked';
+  const deliverableTotal = deliverableJobs.reduce((s, j) => s + j.reward, 0);
+
+  const showJobsPanel =
+    (!!selectedStar && (selectedActiveJobs.length > 0 || selectedAvailableJobs.length > 0))
+    || canDeliverNow;
+
   const dockedHere = state.phase === 'docked' && ship.dockedAtStarId === selectedStarId;
 
   // Cargo capacity tracking for accept-job previews
