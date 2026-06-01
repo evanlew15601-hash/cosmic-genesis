@@ -9,9 +9,10 @@ import { Planet, generatePlanets, getMineralValue, MineralType } from './planets
 import { CrewMember, ShipModule, getModuleCatalog, getCrewHireCost, getAvailableCrewName, getModuleEffect, getCrewBonus } from './crew';
 import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUsed, getSellPrice } from './cargo';
 import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from './jobs';
+import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { SeededRandom } from '../engine/random';
 
-export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'game_over';
+export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
 
 export interface PlayerShip {
   fuel: number;
@@ -63,6 +64,7 @@ export interface GameState {
     items: { jobId: string; cargoType: string; cargoQty: number; reward: number; factionName: string }[];
     totalCredits: number;
   } | null;
+  melee: MeleeState | null;
 }
 
 const DEFAULT_SEED = 42;
@@ -117,6 +119,7 @@ function createInitialState(seed: number): GameState {
     jobs: [],
     jobBoardsBuilt: {},
     recentDeliveries: null,
+    melee: null,
   };
 }
 
@@ -569,6 +572,73 @@ export function useGameState() {
     setState(createInitialState(s));
   }, []);
 
+  // Start real-time melee combat from an ambush encounter
+  const startMelee = useCallback(() => {
+    setState(prev => {
+      if (!prev.encounter) return prev;
+      const factionId = prev.encounter.factionId;
+      const factionName = factionId ? prev.factions.find(f => f.id === factionId)?.name : null;
+      const enemyName = factionName ? `${factionName} Skirmisher` : 'Raider Skirmisher';
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+      const melee = createMeleeState(prev.player.hull, effectiveMaxHull, factionId, enemyName);
+      return {
+        ...prev,
+        phase: 'melee' as GamePhase,
+        encounter: null,
+        melee,
+        log: [...prev.log.slice(-20), `⚔ Combat engaged — ${enemyName}.`],
+      };
+    });
+  }, []);
+
+  // End melee — apply outcome to global player state
+  const endMelee = useCallback((result: MeleeResult) => {
+    setState(prev => {
+      if (!prev.melee) return { ...prev, phase: 'galaxy' as GamePhase };
+      const factionId = prev.melee.factionId;
+      const finalHull = Math.max(0, Math.round(prev.melee.player.hull));
+
+      if (result === 'defeat' || finalHull <= 0) {
+        return {
+          ...prev,
+          phase: 'game_over' as GamePhase,
+          melee: null,
+          player: { ...prev.player, hull: 0 },
+          log: [...prev.log.slice(-20), '💀 Hull breach in combat. All hands lost.'],
+        };
+      }
+
+      let credits = prev.player.credits;
+      let fuel = prev.player.fuel;
+      let factions = prev.factions;
+      let logLine = '';
+
+      if (result === 'victory') {
+        const salvage = 60 + Math.floor(rngRef.current.next() * 40);
+        credits += salvage;
+        if (factionId) {
+          factions = factions.map(f => f.id === factionId
+            ? { ...f, disposition: Math.max(-100, f.disposition - 10) } : f);
+        }
+        logLine = `◆ Combat victory. Salvaged ${salvage} CR.`;
+      } else { // fled
+        fuel = Math.max(0, fuel - 5);
+        logLine = '↪ Disengaged from combat. -5 fuel.';
+      }
+
+      return {
+        ...prev,
+        phase: 'galaxy' as GamePhase,
+        melee: null,
+        player: { ...prev.player, hull: finalHull, credits, fuel },
+        factions,
+        log: [...prev.log.slice(-20), logLine],
+      };
+    });
+  }, []);
+
+
   // Keyboard input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -714,6 +784,43 @@ export function useGameState() {
     return () => { cancelAnimationFrame(animRef.current); lastTimeRef.current = 0; };
   }, [state.phase, applyDocking]);
 
+  // Melee combat loop — runs only when phase === 'melee'
+  const meleeLastRef = useRef(0);
+  const meleeRafRef = useRef(0);
+  useEffect(() => {
+    if (state.phase !== 'melee') return;
+    meleeLastRef.current = 0;
+    const tick = (timestamp: number) => {
+      if (!meleeLastRef.current) meleeLastRef.current = timestamp;
+      const rawDt = (timestamp - meleeLastRef.current) / 1000;
+      meleeLastRef.current = timestamp;
+      const dt = Math.min(rawDt, 0.04);
+      setState(prev => {
+        if (prev.phase !== 'melee' || !prev.melee) return prev;
+        const keys = keysRef.current;
+        const input: MeleeInput = {
+          thrust: keys.has('w') || keys.has('arrowup'),
+          turnLeft: keys.has('a') || keys.has('arrowleft'),
+          turnRight: keys.has('d') || keys.has('arrowright'),
+          fire: keys.has(' ') || keys.has('spacebar'),
+          flee: keys.has('q'),
+        };
+        const next = tickMelee(prev.melee, input, dt);
+        return { ...prev, melee: next };
+      });
+      meleeRafRef.current = requestAnimationFrame(tick);
+    };
+    meleeRafRef.current = requestAnimationFrame(tick);
+    // Prevent space from scrolling page
+    const preventScroll = (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); };
+    window.addEventListener('keydown', preventScroll);
+    return () => {
+      cancelAnimationFrame(meleeRafRef.current);
+      meleeLastRef.current = 0;
+      window.removeEventListener('keydown', preventScroll);
+    };
+  }, [state.phase]);
+
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
@@ -722,6 +829,8 @@ export function useGameState() {
     sellCargo, sellAllCargo,
     hireCrew, buyModule,
     acceptJob, abandonJob,
+    startMelee, endMelee,
     newGame,
   };
 }
+

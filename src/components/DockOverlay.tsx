@@ -7,7 +7,7 @@ import { getFactionDialogue } from '../game/dialogue';
 import { getModuleCatalog, getCrewHireCost, getCrewRoleDescription, ALL_CREW_ROLES } from '../game/crew';
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed, getSellPrice, getFactionDemand, getDemandLabel } from '../game/cargo';
-import { getMineralColor } from '../game/planets';
+import { getMineralColor, getMineralValue } from '../game/planets';
 import { getManifestUsed } from '../game/jobs';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -242,6 +242,15 @@ export default function DockOverlay() {
                   const dem = getDemandLabel(demand);
                   const colorHsl = getMineralColor(item.type);
                   const setQ = (n: number) => setSellQty(s => ({ ...s, [item.type]: Math.max(1, Math.min(item.quantity, Math.floor(n))) }));
+                  // Best buyer hint — highest-paying faction across the galaxy for this mineral
+                  let best: { name: string; color: string; price: number } | null = null;
+                  for (const f of state.factions) {
+                    const p = getSellPrice(item.type, f);
+                    if (!best || p > best.price) best = { name: f.name, color: f.color, price: p };
+                  }
+                  const baseVal = getMineralValue(item.type);
+                  const margin = price - baseVal;
+                  const isHere = best && faction && best.name === faction.name;
                   return (
                     <div key={item.type} className="border border-border/30 px-2 py-1.5">
                       <div className="flex items-center justify-between mb-0.5">
@@ -254,9 +263,21 @@ export default function DockOverlay() {
                           <span className="font-mono text-[8px]" style={{ color: dem.color }}>{dem.label}</span>
                         )}
                       </div>
-                      <div className="font-mono text-[9px] text-muted-foreground mb-1">
-                        {price} CR/unit • stack {stackTotal} CR
+                      <div className="font-mono text-[9px] text-muted-foreground mb-0.5">
+                        {price} CR/u
+                        <span className={margin >= 0 ? 'text-accent ml-1' : 'text-destructive ml-1'}>
+                          ({margin >= 0 ? '+' : ''}{margin} vs base {baseVal})
+                        </span>
+                        <span className="ml-1">• stack {stackTotal} CR</span>
                       </div>
+                      {best && (
+                        <div className="font-mono text-[8px] mb-1">
+                          <span className="text-muted-foreground/70">BEST: </span>
+                          <span style={{ color: `hsl(${best.color})` }}>{best.name}</span>
+                          <span className="text-muted-foreground/70"> @ {best.price} CR</span>
+                          {isHere && <span className="text-accent ml-1">◆ HERE</span>}
+                        </div>
+                      )}
                       <div className="flex items-center gap-1">
                         <button onClick={() => setQ(qty - 10)} disabled={qty <= 1}
                           className="font-mono text-[10px] w-6 h-6 border border-border/40 text-foreground/70 hover:bg-primary/10 disabled:opacity-30">−10</button>
