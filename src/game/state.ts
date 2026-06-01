@@ -9,9 +9,10 @@ import { Planet, generatePlanets, getMineralValue, MineralType } from './planets
 import { CrewMember, ShipModule, getModuleCatalog, getCrewHireCost, getAvailableCrewName, getModuleEffect, getCrewBonus } from './crew';
 import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUsed, getSellPrice } from './cargo';
 import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from './jobs';
+import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { SeededRandom } from '../engine/random';
 
-export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'game_over';
+export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
 
 export interface PlayerShip {
   fuel: number;
@@ -63,6 +64,7 @@ export interface GameState {
     items: { jobId: string; cargoType: string; cargoQty: number; reward: number; factionName: string }[];
     totalCredits: number;
   } | null;
+  melee: MeleeState | null;
 }
 
 const DEFAULT_SEED = 42;
@@ -117,6 +119,7 @@ function createInitialState(seed: number): GameState {
     jobs: [],
     jobBoardsBuilt: {},
     recentDeliveries: null,
+    melee: null,
   };
 }
 
