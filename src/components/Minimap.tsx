@@ -5,8 +5,8 @@ import { useRef, useEffect } from 'react';
 import { useGame } from '../game/GameContext';
 import { getStarColor } from '../game/galaxy';
 
-const SIZE = 140;
-const PADDING = 8;
+const SIZE = 96;
+const PADDING = 6;
 const GALAXY_SIZE = 1000;
 
 export default function Minimap() {
