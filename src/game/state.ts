@@ -572,6 +572,73 @@ export function useGameState() {
     setState(createInitialState(s));
   }, []);
 
+  // Start real-time melee combat from an ambush encounter
+  const startMelee = useCallback(() => {
+    setState(prev => {
+      if (!prev.encounter) return prev;
+      const factionId = prev.encounter.factionId;
+      const factionName = factionId ? prev.factions.find(f => f.id === factionId)?.name : null;
+      const enemyName = factionName ? `${factionName} Skirmisher` : 'Raider Skirmisher';
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+      const melee = createMeleeState(prev.player.hull, effectiveMaxHull, factionId, enemyName);
+      return {
+        ...prev,
+        phase: 'melee' as GamePhase,
+        encounter: null,
+        melee,
+        log: [...prev.log.slice(-20), `⚔ Combat engaged — ${enemyName}.`],
+      };
+    });
+  }, []);
+
+  // End melee — apply outcome to global player state
+  const endMelee = useCallback((result: MeleeResult) => {
+    setState(prev => {
+      if (!prev.melee) return { ...prev, phase: 'galaxy' as GamePhase };
+      const factionId = prev.melee.factionId;
+      const finalHull = Math.max(0, Math.round(prev.melee.player.hull));
+
+      if (result === 'defeat' || finalHull <= 0) {
+        return {
+          ...prev,
+          phase: 'game_over' as GamePhase,
+          melee: null,
+          player: { ...prev.player, hull: 0 },
+          log: [...prev.log.slice(-20), '💀 Hull breach in combat. All hands lost.'],
+        };
+      }
+
+      let credits = prev.player.credits;
+      let fuel = prev.player.fuel;
+      let factions = prev.factions;
+      let logLine = '';
+
+      if (result === 'victory') {
+        const salvage = 60 + Math.floor(rngRef.current.next() * 40);
+        credits += salvage;
+        if (factionId) {
+          factions = factions.map(f => f.id === factionId
+            ? { ...f, disposition: Math.max(-100, f.disposition - 10) } : f);
+        }
+        logLine = `◆ Combat victory. Salvaged ${salvage} CR.`;
+      } else { // fled
+        fuel = Math.max(0, fuel - 5);
+        logLine = '↪ Disengaged from combat. -5 fuel.';
+      }
+
+      return {
+        ...prev,
+        phase: 'galaxy' as GamePhase,
+        melee: null,
+        player: { ...prev.player, hull: finalHull, credits, fuel },
+        factions,
+        log: [...prev.log.slice(-20), logLine],
+      };
+    });
+  }, []);
+
+
   // Keyboard input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
