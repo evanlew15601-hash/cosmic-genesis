@@ -784,6 +784,43 @@ export function useGameState() {
     return () => { cancelAnimationFrame(animRef.current); lastTimeRef.current = 0; };
   }, [state.phase, applyDocking]);
 
+  // Melee combat loop — runs only when phase === 'melee'
+  const meleeLastRef = useRef(0);
+  const meleeRafRef = useRef(0);
+  useEffect(() => {
+    if (state.phase !== 'melee') return;
+    meleeLastRef.current = 0;
+    const tick = (timestamp: number) => {
+      if (!meleeLastRef.current) meleeLastRef.current = timestamp;
+      const rawDt = (timestamp - meleeLastRef.current) / 1000;
+      meleeLastRef.current = timestamp;
+      const dt = Math.min(rawDt, 0.04);
+      setState(prev => {
+        if (prev.phase !== 'melee' || !prev.melee) return prev;
+        const keys = keysRef.current;
+        const input: MeleeInput = {
+          thrust: keys.has('w') || keys.has('arrowup'),
+          turnLeft: keys.has('a') || keys.has('arrowleft'),
+          turnRight: keys.has('d') || keys.has('arrowright'),
+          fire: keys.has(' ') || keys.has('spacebar'),
+          flee: keys.has('q'),
+        };
+        const next = tickMelee(prev.melee, input, dt);
+        return { ...prev, melee: next };
+      });
+      meleeRafRef.current = requestAnimationFrame(tick);
+    };
+    meleeRafRef.current = requestAnimationFrame(tick);
+    // Prevent space from scrolling page
+    const preventScroll = (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); };
+    window.addEventListener('keydown', preventScroll);
+    return () => {
+      cancelAnimationFrame(meleeRafRef.current);
+      meleeLastRef.current = 0;
+      window.removeEventListener('keydown', preventScroll);
+    };
+  }, [state.phase]);
+
   return {
     state, setPhase, selectStar, plotCourse, cancelAutopilot,
     dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
@@ -792,6 +829,8 @@ export function useGameState() {
     sellCargo, sellAllCargo,
     hireCrew, buyModule,
     acceptJob, abandonJob,
+    startMelee, endMelee,
     newGame,
   };
 }
+

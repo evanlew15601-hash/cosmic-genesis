@@ -9,6 +9,7 @@ import EncounterOverlay from '../components/EncounterOverlay';
 import DockOverlay from '../components/DockOverlay';
 import PlanetScanner from '../components/PlanetScanner';
 import GameOverOverlay from '../components/GameOverOverlay';
+import MeleeArena from '../components/MeleeArena';
 
 function GameView() {
   const { state } = useGame();
@@ -29,7 +30,9 @@ function GameView() {
       <StarMap />
       <GameHUD />
 
-      <div className="absolute bottom-2 right-2 z-20 pointer-events-none">
+      {/* Minimap — shrunken & repositioned to top-right under the speed panel,
+          keeps the bottom-right reserved for the selected-star/objective panel. */}
+      <div className="absolute top-12 right-2 z-20 pointer-events-none">
         <Minimap />
       </div>
 
@@ -40,6 +43,7 @@ function GameView() {
         </>
       )}
       {state.phase === 'encounter' && state.encounter && <EncounterOverlay />}
+      {state.phase === 'melee' && state.melee && <MeleeArena />}
     </div>
   );
 }

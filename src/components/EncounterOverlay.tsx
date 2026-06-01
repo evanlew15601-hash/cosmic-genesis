@@ -46,31 +46,38 @@ export default function EncounterOverlay() {
         <div className="h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent mb-4" />
 
         <div className="space-y-2">
-          {encounter.choices.map((choice, i) => (
-            <button
-              key={i}
-              onClick={() => actions.resolveEncounterChoice(i)}
-              className="w-full text-left px-4 py-3 border border-border/50 hover:border-primary/60 hover:bg-primary/5 transition-all duration-200 group"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="font-display text-xs tracking-widest text-primary/80 group-hover:text-primary mr-3">
-                    [{choice.verb}]
-                  </span>
-                  <span className="font-body text-sm text-foreground/80 group-hover:text-foreground">
-                    {choice.label}
-                  </span>
+          {encounter.choices.map((choice, i) => {
+            // Intercept FIGHT on ambush encounters → real-time melee arena
+            const isCombat = encounter.type === 'ambush' && choice.verb === 'FIGHT';
+            return (
+              <button
+                key={i}
+                onClick={() => isCombat ? actions.startMelee() : actions.resolveEncounterChoice(i)}
+                className="w-full text-left px-4 py-3 border border-border/50 hover:border-primary/60 hover:bg-primary/5 transition-all duration-200 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-display text-xs tracking-widest text-primary/80 group-hover:text-primary mr-3">
+                      [{choice.verb}{isCombat ? ' — REAL-TIME' : ''}]
+                    </span>
+                    <span className="font-body text-sm text-foreground/80 group-hover:text-foreground">
+                      {choice.label}
+                    </span>
+                  </div>
+                  {choice.risk > 0 && !isCombat && (
+                    <span className={`font-mono text-[10px] ${
+                      choice.risk > 0.3 ? 'text-destructive' : choice.risk > 0.15 ? 'text-yellow-500' : 'text-muted-foreground'
+                    }`}>
+                      RISK: {Math.round(choice.risk * 100)}%
+                    </span>
+                  )}
+                  {isCombat && (
+                    <span className="font-mono text-[10px] text-accent">PILOT IT</span>
+                  )}
                 </div>
-                {choice.risk > 0 && (
-                  <span className={`font-mono text-[10px] ${
-                    choice.risk > 0.3 ? 'text-destructive' : choice.risk > 0.15 ? 'text-yellow-500' : 'text-muted-foreground'
-                  }`}>
-                    RISK: {Math.round(choice.risk * 100)}%
-                  </span>
-                )}
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
 
         <p className="font-mono text-[9px] text-muted-foreground/50 mt-4 text-center tracking-widest">

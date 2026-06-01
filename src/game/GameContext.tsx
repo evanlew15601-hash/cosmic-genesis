@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
 import { GameState, useGameState } from './state';
 import { CrewRole } from './crew';
 import { MineralType } from './planets';
+import { MeleeResult } from './melee';
 
 interface GameActions {
   setPhase: (phase: GameState['phase']) => void;
@@ -28,6 +29,8 @@ interface GameActions {
   buyModule: (moduleId: string) => void;
   acceptJob: (jobId: string) => void;
   abandonJob: (jobId: string) => void;
+  startMelee: () => void;
+  endMelee: (result: MeleeResult) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -47,6 +50,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     sellCargo, sellAllCargo,
     hireCrew, buyModule,
     acceptJob, abandonJob,
+    startMelee, endMelee,
     newGame,
   } = useGameState();
 
@@ -61,6 +65,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         sellCargo, sellAllCargo,
         hireCrew, buyModule,
         acceptJob, abandonJob,
+        startMelee, endMelee,
         newGame,
       },
     }}>
@@ -68,6 +73,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     </GameContext.Provider>
   );
 }
+
 
 export function useGame(): GameContextValue {
   const ctx = useContext(GameContext);
