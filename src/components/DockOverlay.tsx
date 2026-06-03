@@ -81,11 +81,20 @@ export default function DockOverlay() {
         )}
 
         {/* Faction dialogue — UQM-style greeting */}
-        {dialogue && (
-          <div className="mb-3 px-2 py-1.5 border-l-2" style={{ borderColor: `hsl(${faction!.color})` }}>
-            <p className="font-mono text-[8px] tracking-widest mb-0.5" style={{ color: `hsl(${faction!.color})` }}>
-              {dialogue.speaker}
-            </p>
+        {dialogue && faction && (
+          <div className="mb-3 px-2 py-1.5 border-l-2" style={{ borderColor: `hsl(${faction.color})` }}>
+            <div className="flex items-center justify-between mb-0.5">
+              <p className="font-mono text-[8px] tracking-widest" style={{ color: `hsl(${faction.color})` }}>
+                {dialogue.speaker}
+              </p>
+              <button
+                onClick={actions.startConversation}
+                className="font-display text-[8px] tracking-widest px-2 py-0.5 border hover:bg-foreground/5 transition-all"
+                style={{ borderColor: `hsl(${faction.color} / 0.5)`, color: `hsl(${faction.color})` }}
+              >
+                ▸ HAIL CAPTAIN
+              </button>
+            </div>
             <p className="font-body text-[11px] text-foreground/80 italic leading-relaxed">
               "{dialogue.text}"
             </p>

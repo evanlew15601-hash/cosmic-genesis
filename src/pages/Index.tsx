@@ -10,6 +10,7 @@ import DockOverlay from '../components/DockOverlay';
 import PlanetScanner from '../components/PlanetScanner';
 import GameOverOverlay from '../components/GameOverOverlay';
 import MeleeArena from '../components/MeleeArena';
+import ConversationOverlay from '../components/ConversationOverlay';
 
 function GameView() {
   const { state } = useGame();
@@ -44,6 +45,7 @@ function GameView() {
       )}
       {state.phase === 'encounter' && state.encounter && <EncounterOverlay />}
       {state.phase === 'melee' && state.melee && <MeleeArena />}
+      {state.conversation && <ConversationOverlay />}
     </div>
   );
 }

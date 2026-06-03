@@ -31,6 +31,9 @@ interface GameActions {
   abandonJob: (jobId: string) => void;
   startMelee: () => void;
   endMelee: (result: MeleeResult) => void;
+  startConversation: () => void;
+  chooseConversation: (index: number) => void;
+  endConversation: () => void;
   newGame: (seed?: number) => void;
 }
 
@@ -51,6 +54,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     hireCrew, buyModule,
     acceptJob, abandonJob,
     startMelee, endMelee,
+    startConversation, chooseConversation, endConversation,
     newGame,
   } = useGameState();
 
@@ -66,6 +70,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         hireCrew, buyModule,
         acceptJob, abandonJob,
         startMelee, endMelee,
+        startConversation, chooseConversation, endConversation,
         newGame,
       },
     }}>
