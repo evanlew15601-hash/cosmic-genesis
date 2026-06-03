@@ -31,6 +31,9 @@ interface GameActions {
   abandonJob: (jobId: string) => void;
   startMelee: () => void;
   endMelee: (result: MeleeResult) => void;
+  startConversation: () => void;
+  chooseConversation: (index: number) => void;
+  endConversation: () => void;
   newGame: (seed?: number) => void;
 }
 
