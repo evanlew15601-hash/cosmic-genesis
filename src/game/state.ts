@@ -122,6 +122,7 @@ function createInitialState(seed: number): GameState {
     jobBoardsBuilt: {},
     recentDeliveries: null,
     melee: null,
+    conversation: null,
   };
 }
 
