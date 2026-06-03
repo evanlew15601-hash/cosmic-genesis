@@ -911,6 +911,7 @@ export function useGameState() {
     hireCrew, buyModule,
     acceptJob, abandonJob,
     startMelee, endMelee,
+    startConversation, chooseConversation, endConversation,
     newGame,
   };
 }
