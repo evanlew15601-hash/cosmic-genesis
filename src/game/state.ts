@@ -10,6 +10,7 @@ import { CrewMember, ShipModule, getModuleCatalog, getCrewHireCost, getAvailable
 import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUsed, getSellPrice } from './cargo';
 import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from './jobs';
 import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
+import { ConversationState, getConversationTree, startConversationState } from './conversation';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
