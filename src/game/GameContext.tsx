@@ -70,6 +70,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         hireCrew, buyModule,
         acceptJob, abandonJob,
         startMelee, endMelee,
+        startConversation, chooseConversation, endConversation,
         newGame,
       },
     }}>
