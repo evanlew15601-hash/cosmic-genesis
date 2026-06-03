@@ -569,6 +569,84 @@ export function useGameState() {
     });
   }, []);
 
+  // ---------- Branching conversations ----------
+  const startConversation = useCallback(() => {
+    setState(prev => {
+      if (prev.phase !== 'docked' || !prev.ship.dockedAtStarId) return prev;
+      const star = prev.stars.find(s => s.id === prev.ship.dockedAtStarId);
+      if (!star || !star.factionId) return prev;
+      const faction = prev.factions.find(f => f.id === star.factionId);
+      if (!faction) return prev;
+      const convo = startConversationState(faction.id, star.id, faction.disposition);
+      return { ...prev, conversation: convo };
+    });
+  }, []);
+
+  const chooseConversation = useCallback((choiceIndex: number) => {
+    setState(prev => {
+      const convo = prev.conversation;
+      if (!convo) return prev;
+      const tree = getConversationTree(convo.factionId);
+      const node = tree.nodes[convo.nodeId];
+      if (!node) return { ...prev, conversation: null };
+      const choice = node.choices[choiceIndex];
+      if (!choice) return prev;
+      const faction = prev.factions.find(f => f.id === convo.factionId);
+      if (!faction) return prev;
+      // Affordability gate (UI should hide, but guard anyway)
+      if (choice.costCredits !== undefined && prev.player.credits < choice.costCredits) return prev;
+
+      const eff = choice.effect;
+      let credits = prev.player.credits + (eff.credits ?? 0);
+      const newFactions = eff.disposition
+        ? prev.factions.map(f => f.id === faction.id
+          ? { ...f, disposition: Math.max(-100, Math.min(100, f.disposition + (eff.disposition ?? 0))) }
+          : f)
+        : prev.factions;
+      const newFlags = new Set(convo.flags);
+      if (eff.setFlag) newFlags.add(eff.setFlag);
+
+      // Hostile — close conversation, drop dock, spawn melee in faction colors
+      if (eff.hostile) {
+        const modEffects = getModuleEffect(prev.player.modules);
+        const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+        const enemyName = `${faction.name} Enforcer`;
+        const melee = createMeleeState(prev.player.hull, effectiveMaxHull, faction.id, enemyName);
+        return {
+          ...prev,
+          phase: 'melee' as GamePhase,
+          conversation: null,
+          ship: undock(prev.ship),
+          melee,
+          factions: newFactions,
+          player: { ...prev.player, credits },
+          log: [...prev.log.slice(-20), `⚔ ${faction.name} turns hostile — combat engaged.`],
+        };
+      }
+
+      if (eff.end) {
+        return {
+          ...prev,
+          conversation: null,
+          factions: newFactions,
+          player: { ...prev.player, credits },
+        };
+      }
+
+      const nextNodeId = eff.goto ?? convo.nodeId;
+      return {
+        ...prev,
+        conversation: { ...convo, nodeId: nextNodeId, flags: newFlags },
+        factions: newFactions,
+        player: { ...prev.player, credits },
+      };
+    });
+  }, []);
+
+  const endConversation = useCallback(() => {
+    setState(prev => ({ ...prev, conversation: null }));
+  }, []);
+
   const newGame = useCallback((seed?: number) => {
     const s = seed ?? Math.floor(Math.random() * 999999);
     rngRef.current = new SeededRandom(s + 7777);
