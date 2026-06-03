@@ -66,6 +66,7 @@ export interface GameState {
     totalCredits: number;
   } | null;
   melee: MeleeState | null;
+  conversation: ConversationState | null;
 }
 
 const DEFAULT_SEED = 42;
