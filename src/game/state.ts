@@ -702,6 +702,10 @@ export function useGameState() {
     setState(prev => ({ ...prev, conversation: null }));
   }, []);
 
+  const toggleQuestLog = useCallback(() => {
+    setState(prev => ({ ...prev, showQuestLog: !prev.showQuestLog }));
+  }, []);
+
   const newGame = useCallback((seed?: number) => {
     const s = seed ?? Math.floor(Math.random() * 999999);
     rngRef.current = new SeededRandom(s + 7777);
