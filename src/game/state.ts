@@ -417,12 +417,21 @@ export function useGameState() {
 
       const partial = added < mineAmount ? ` (cargo full — only ${added} stowed)` : '';
 
+      // Quest hook: rare deposits can yield Precursor Shards for the main arc.
+      let quest = prev.quest;
+      let shardLog = '';
+      if (rollShard(quest, deposit.type, rng)) {
+        quest = recordShard(quest, 1);
+        shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+      }
+
       if (newHull <= 0) {
         return {
           ...prev,
           phase: 'game_over' as GamePhase,
           planetData: { ...prev.planetData, [starId]: updatedPlanets },
           player: { ...prev.player, cargo: newCargo, hull: 0 },
+          quest,
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -432,7 +441,8 @@ export function useGameState() {
         ...prev,
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
         player: { ...prev.player, cargo: newCargo, hull: newHull },
-        log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`],
+        quest,
+        log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}${shardLog}`],
       };
     });
   }, []);
