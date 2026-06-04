@@ -787,12 +787,13 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'e') dockAtNearestStar();
       if (e.key.toLowerCase() === 'b') sendDistressBeacon();
       if (e.key.toLowerCase() === 'f') scavengeDebris();
+      if (e.key.toLowerCase() === 'j') toggleQuestLog();
     };
     const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
-  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog]);
 
   // Game loop
   useEffect(() => {
