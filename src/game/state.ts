@@ -611,6 +611,18 @@ export function useGameState() {
       const newFlags = new Set(convo.flags);
       if (eff.setFlag) newFlags.add(eff.setFlag);
 
+      // Quest hook: sharing lore with a faction grants one "echo" toward the
+      // main arc's stage II. Each faction only counts once.
+      let quest = prev.quest;
+      let questLog: string[] = [];
+      if (eff.setFlag === 'shared_lore') {
+        const before = quest.echoFactionIds.length;
+        quest = recordEcho(quest, convo.factionId);
+        if (quest.echoFactionIds.length > before) {
+          questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
+        }
+      }
+
       // Hostile — close conversation, drop dock, spawn melee in faction colors
       if (eff.hostile) {
         const modEffects = getModuleEffect(prev.player.modules);
@@ -625,7 +637,8 @@ export function useGameState() {
           melee,
           factions: newFactions,
           player: { ...prev.player, credits },
-          log: [...prev.log.slice(-20), `⚔ ${faction.name} turns hostile — combat engaged.`],
+          quest,
+          log: [...prev.log.slice(-20), ...questLog, `⚔ ${faction.name} turns hostile — combat engaged.`],
         };
       }
 
@@ -635,6 +648,8 @@ export function useGameState() {
           conversation: null,
           factions: newFactions,
           player: { ...prev.player, credits },
+          quest,
+          log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
         };
       }
 
@@ -644,6 +659,8 @@ export function useGameState() {
         conversation: { ...convo, nodeId: nextNodeId, flags: newFlags },
         factions: newFactions,
         player: { ...prev.player, credits },
+        quest,
+        log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
       };
     });
   }, []);
