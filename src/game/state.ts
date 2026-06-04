@@ -213,6 +213,28 @@ export function useGameState() {
       ? { starId, tick: prev.tick, items: deliveryItems, totalCredits: deliveredCredits }
       : null;
 
+    // Quest hook: docking at the signal source after gathering echoes + shards
+    // completes the main arc.
+    let quest = prev.quest;
+    const confrontLog: string[] = [];
+    if (
+      starId === prev.objective.targetStarId &&
+      prev.objective.revealed &&
+      quest.echoFactionIds.length >= quest.echoesRequired &&
+      quest.shards >= quest.shardsRequired &&
+      quest.stage !== 'done'
+    ) {
+      quest = { ...quest, stage: 'done' };
+      confrontLog.push('◆◆ The shards sing in unison with the source. The arc resonates and falls still. ◆◆');
+    } else {
+      // Re-derive stage so the displayed objective stays current.
+      const derived = deriveStage(quest, {
+        signalRevealed: prev.objective.revealed,
+        signalConfronted: quest.stage === 'done',
+      });
+      if (derived !== quest.stage) quest = { ...quest, stage: derived };
+    }
+
     return {
       ...prev,
       phase: 'docked' as GamePhase,
@@ -222,7 +244,8 @@ export function useGameState() {
       jobs,
       jobBoardsBuilt: boards,
       recentDeliveries,
-      log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs],
+      quest,
+      log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs, ...confrontLog],
     };
   }, []);
 
