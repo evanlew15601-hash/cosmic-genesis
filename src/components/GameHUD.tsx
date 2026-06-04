@@ -190,7 +190,7 @@ export default function GameHUD() {
       {/* Controls */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
         <p className="font-mono text-[7px] text-muted-foreground/20 tracking-widest">
-          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • CLICK STAR • DBL-CLICK COURSE
+          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • J QUESTS • CLICK STAR • DBL-CLICK COURSE
         </p>
       </div>
     </div>
