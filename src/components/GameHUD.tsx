@@ -78,7 +78,7 @@ export default function GameHUD() {
       </div>
 
       {/* Mission */}
-      <div className="absolute top-10 left-2">
+      <div className="absolute top-10 left-2 flex gap-1.5">
         <div className="hud-panel rounded-sm px-2 py-1 pointer-events-auto">
           <p className="font-mono text-[8px] text-muted-foreground/60">MISSION</p>
           {objective.completed ? (
@@ -89,11 +89,21 @@ export default function GameHUD() {
             <p className="font-mono text-[9px] text-foreground/50">{player.starsExplored}/{objective.starsNeeded} explored</p>
           )}
         </div>
+        <button onClick={actions.toggleQuestLog}
+          className="hud-panel rounded-sm px-2 py-1 pointer-events-auto text-left hover:bg-primary/10 transition-colors"
+          title="Open quest log [J]">
+          <p className="font-mono text-[8px] text-muted-foreground/60">QUEST [J]</p>
+          <p className="font-mono text-[9px] text-primary">
+            ◈ {state.quest.echoFactionIds.length}/{state.quest.echoesRequired}E
+            <span className="text-foreground/40 mx-1">·</span>
+            {state.quest.shards}/{state.quest.shardsRequired}S
+          </p>
+        </button>
       </div>
 
       {/* Active manifests */}
       {activeJobs.length > 0 && (
-        <div className="absolute top-10 left-32 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[200px]">
+        <div className="absolute top-10 left-56 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[200px]">
           <p className="font-mono text-[8px] text-muted-foreground/60">MANIFESTS ({activeJobs.length})</p>
           {activeJobs.slice(0, 3).map(j => {
             const dest = stars.find(s => s.id === j.destStarId);
@@ -180,7 +190,7 @@ export default function GameHUD() {
       {/* Controls */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
         <p className="font-mono text-[7px] text-muted-foreground/20 tracking-widest">
-          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • CLICK STAR • DBL-CLICK COURSE
+          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • J QUESTS • CLICK STAR • DBL-CLICK COURSE
         </p>
       </div>
     </div>

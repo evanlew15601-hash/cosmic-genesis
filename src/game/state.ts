@@ -11,6 +11,7 @@ import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUs
 import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from './jobs';
 import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { ConversationState, getConversationTree, startConversationState } from './conversation';
+import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
@@ -67,6 +68,8 @@ export interface GameState {
   } | null;
   melee: MeleeState | null;
   conversation: ConversationState | null;
+  quest: QuestState;
+  showQuestLog: boolean;
 }
 
 const DEFAULT_SEED = 42;
@@ -123,6 +126,8 @@ function createInitialState(seed: number): GameState {
     recentDeliveries: null,
     melee: null,
     conversation: null,
+    quest: createInitialQuestState(),
+    showQuestLog: false,
   };
 }
 
@@ -208,6 +213,28 @@ export function useGameState() {
       ? { starId, tick: prev.tick, items: deliveryItems, totalCredits: deliveredCredits }
       : null;
 
+    // Quest hook: docking at the signal source after gathering echoes + shards
+    // completes the main arc.
+    let quest = prev.quest;
+    const confrontLog: string[] = [];
+    if (
+      starId === prev.objective.targetStarId &&
+      prev.objective.revealed &&
+      quest.echoFactionIds.length >= quest.echoesRequired &&
+      quest.shards >= quest.shardsRequired &&
+      quest.stage !== 'done'
+    ) {
+      quest = { ...quest, stage: 'done' };
+      confrontLog.push('◆◆ The shards sing in unison with the source. The arc resonates and falls still. ◆◆');
+    } else {
+      // Re-derive stage so the displayed objective stays current.
+      const derived = deriveStage(quest, {
+        signalRevealed: prev.objective.revealed,
+        signalConfronted: quest.stage === 'done',
+      });
+      if (derived !== quest.stage) quest = { ...quest, stage: derived };
+    }
+
     return {
       ...prev,
       phase: 'docked' as GamePhase,
@@ -217,7 +244,8 @@ export function useGameState() {
       jobs,
       jobBoardsBuilt: boards,
       recentDeliveries,
-      log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs],
+      quest,
+      log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs, ...confrontLog],
     };
   }, []);
 
@@ -412,12 +440,21 @@ export function useGameState() {
 
       const partial = added < mineAmount ? ` (cargo full — only ${added} stowed)` : '';
 
+      // Quest hook: rare deposits can yield Precursor Shards for the main arc.
+      let quest = prev.quest;
+      let shardLog = '';
+      if (rollShard(quest, deposit.type, rng)) {
+        quest = recordShard(quest, 1);
+        shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+      }
+
       if (newHull <= 0) {
         return {
           ...prev,
           phase: 'game_over' as GamePhase,
           planetData: { ...prev.planetData, [starId]: updatedPlanets },
           player: { ...prev.player, cargo: newCargo, hull: 0 },
+          quest,
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -427,7 +464,8 @@ export function useGameState() {
         ...prev,
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
         player: { ...prev.player, cargo: newCargo, hull: newHull },
-        log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}`],
+        quest,
+        log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}${shardLog}`],
       };
     });
   }, []);
@@ -606,6 +644,18 @@ export function useGameState() {
       const newFlags = new Set(convo.flags);
       if (eff.setFlag) newFlags.add(eff.setFlag);
 
+      // Quest hook: sharing lore with a faction grants one "echo" toward the
+      // main arc's stage II. Each faction only counts once.
+      let quest = prev.quest;
+      let questLog: string[] = [];
+      if (eff.setFlag === 'shared_lore') {
+        const before = quest.echoFactionIds.length;
+        quest = recordEcho(quest, convo.factionId);
+        if (quest.echoFactionIds.length > before) {
+          questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
+        }
+      }
+
       // Hostile — close conversation, drop dock, spawn melee in faction colors
       if (eff.hostile) {
         const modEffects = getModuleEffect(prev.player.modules);
@@ -620,7 +670,8 @@ export function useGameState() {
           melee,
           factions: newFactions,
           player: { ...prev.player, credits },
-          log: [...prev.log.slice(-20), `⚔ ${faction.name} turns hostile — combat engaged.`],
+          quest,
+          log: [...prev.log.slice(-20), ...questLog, `⚔ ${faction.name} turns hostile — combat engaged.`],
         };
       }
 
@@ -630,6 +681,8 @@ export function useGameState() {
           conversation: null,
           factions: newFactions,
           player: { ...prev.player, credits },
+          quest,
+          log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
         };
       }
 
@@ -639,12 +692,18 @@ export function useGameState() {
         conversation: { ...convo, nodeId: nextNodeId, flags: newFlags },
         factions: newFactions,
         player: { ...prev.player, credits },
+        quest,
+        log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
       };
     });
   }, []);
 
   const endConversation = useCallback(() => {
     setState(prev => ({ ...prev, conversation: null }));
+  }, []);
+
+  const toggleQuestLog = useCallback(() => {
+    setState(prev => ({ ...prev, showQuestLog: !prev.showQuestLog }));
   }, []);
 
   const newGame = useCallback((seed?: number) => {
@@ -728,12 +787,13 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'e') dockAtNearestStar();
       if (e.key.toLowerCase() === 'b') sendDistressBeacon();
       if (e.key.toLowerCase() === 'f') scavengeDebris();
+      if (e.key.toLowerCase() === 'j') toggleQuestLog();
     };
     const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
-  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog]);
 
   // Game loop
   useEffect(() => {
@@ -912,6 +972,7 @@ export function useGameState() {
     acceptJob, abandonJob,
     startMelee, endMelee,
     startConversation, chooseConversation, endConversation,
+    toggleQuestLog,
     newGame,
   };
 }

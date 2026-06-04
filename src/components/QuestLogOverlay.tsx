@@ -1,0 +1,116 @@
+// QuestLogOverlay — main-arc progress panel. Toggle with HUD button or 'J'.
+//
+// Shows every stage of the arc with a status indicator, plus a short hint for
+// the active stage so the player always knows the next concrete step.
+
+import { useGame } from '../game/GameContext';
+import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
+
+const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
+
+export default function QuestLogOverlay() {
+  const { state, actions } = useGame();
+  if (!state.showQuestLog) return null;
+
+  const q = state.quest;
+  const activeStage = deriveStage(q, {
+    signalRevealed: state.objective.revealed,
+    signalConfronted: q.stage === 'done',
+  });
+  const targetStar = state.stars.find(s => s.id === state.objective.targetStarId);
+
+  const stageStatus = (id: QuestStageId): 'done' | 'active' | 'locked' => {
+    if (q.stage === 'done') return id === 'done' ? 'active' : 'done';
+    const idx = STAGE_ORDER.indexOf(id);
+    const activeIdx = STAGE_ORDER.indexOf(activeStage);
+    if (idx < activeIdx) return 'done';
+    if (idx === activeIdx) return 'active';
+    return 'locked';
+  };
+
+  // Render only the meaningful stages (skip 'done' tile unless arc complete)
+  const visibleStages = STAGE_ORDER.filter(s => s !== 'done' || q.stage === 'done');
+
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-auto">
+      <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" onClick={actions.toggleQuestLog} />
+      <div className="relative hud-panel rounded-sm p-5 w-[560px] max-w-[92vw] max-h-[85vh] overflow-y-auto animate-warp-in">
+        <div className="flex items-center justify-between mb-4 pb-2 border-b border-primary/30">
+          <div>
+            <p className="font-display text-[10px] tracking-[0.3em] text-primary">QUEST LOG</p>
+            <p className="font-mono text-[9px] text-muted-foreground/70 italic">The Resonant Signal</p>
+          </div>
+          <button onClick={actions.toggleQuestLog}
+            className="font-mono text-[10px] text-muted-foreground hover:text-foreground border border-foreground/20 px-2 py-0.5">
+            ✕ CLOSE [J]
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {visibleStages.map(id => {
+            const info = QUEST_STAGES[id];
+            const status = stageStatus(id);
+            const isActive = status === 'active';
+            const isDone = status === 'done';
+            const isLocked = status === 'locked';
+
+            return (
+              <div
+                key={id}
+                className={`px-3 py-2 border-l-2 ${
+                  isActive ? 'border-primary bg-primary/[0.04]' :
+                  isDone ? 'border-accent/60' :
+                  'border-foreground/15'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <p className={`font-display text-[10px] tracking-widest ${
+                    isActive ? 'text-primary' :
+                    isDone ? 'text-accent' :
+                    'text-muted-foreground/50'
+                  }`}>
+                    {isDone ? '◆ ' : isActive ? '▸ ' : '○ '}{info.title}
+                  </p>
+                  <StageBadge id={id} />
+                </div>
+                <p className={`font-mono text-[10px] leading-relaxed ${
+                  isLocked ? 'text-muted-foreground/40' : 'text-foreground/75'
+                }`}>
+                  {info.summary}
+                </p>
+                {isActive && (
+                  <p className="mt-1.5 font-mono text-[9px] text-primary/80">
+                    » {info.hint}
+                    {id === 'confront' && targetStar && ` Target: ${targetStar.name}.`}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="mt-4 font-mono text-[8px] text-muted-foreground/40 text-center tracking-widest">
+          Press [J] anywhere to toggle this log.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StageBadge({ id }: { id: QuestStageId }) {
+  const { state } = useGame();
+  const q = state.quest;
+  const exploredCount = state.player.starsExplored;
+  const exploreGoal = state.objective.starsNeeded;
+
+  let text = '';
+  if (id === 'signal') text = `${Math.min(exploredCount, exploreGoal)}/${exploreGoal} stars`;
+  else if (id === 'echoes') text = `${q.echoFactionIds.length}/${q.echoesRequired} echoes`;
+  else if (id === 'shards') text = `${q.shards}/${q.shardsRequired} shards`;
+  else if (id === 'confront') text = state.objective.revealed ? 'ready' : '???';
+  else if (id === 'done') text = 'complete';
+
+  return (
+    <span className="font-mono text-[9px] text-foreground/50 ml-2">{text}</span>
+  );
+}
