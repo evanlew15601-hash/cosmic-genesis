@@ -972,6 +972,7 @@ export function useGameState() {
     acceptJob, abandonJob,
     startMelee, endMelee,
     startConversation, chooseConversation, endConversation,
+    toggleQuestLog,
     newGame,
   };
 }
