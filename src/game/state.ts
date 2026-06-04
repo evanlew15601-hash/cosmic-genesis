@@ -11,6 +11,7 @@ import { CargoItem, BASE_CARGO_CAPACITY, addToCargo, removeFromCargo, getCargoUs
 import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from './jobs';
 import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { ConversationState, getConversationTree, startConversationState } from './conversation';
+import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
 import { SeededRandom } from '../engine/random';
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
@@ -67,6 +68,8 @@ export interface GameState {
   } | null;
   melee: MeleeState | null;
   conversation: ConversationState | null;
+  quest: QuestState;
+  showQuestLog: boolean;
 }
 
 const DEFAULT_SEED = 42;
@@ -123,6 +126,8 @@ function createInitialState(seed: number): GameState {
     recentDeliveries: null,
     melee: null,
     conversation: null,
+    quest: createInitialQuestState(),
+    showQuestLog: false,
   };
 }
 
