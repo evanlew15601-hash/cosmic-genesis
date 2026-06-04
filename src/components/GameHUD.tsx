@@ -103,7 +103,7 @@ export default function GameHUD() {
 
       {/* Active manifests */}
       {activeJobs.length > 0 && (
-        <div className="absolute top-10 left-32 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[200px]">
+        <div className="absolute top-10 left-56 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[200px]">
           <p className="font-mono text-[8px] text-muted-foreground/60">MANIFESTS ({activeJobs.length})</p>
           {activeJobs.slice(0, 3).map(j => {
             const dest = stars.find(s => s.id === j.destStarId);
