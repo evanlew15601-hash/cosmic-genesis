@@ -499,10 +499,13 @@ export default function StarMap() {
         const headerStar = selectedStar ?? currentStar;
         return (
           <div className="pointer-events-auto absolute right-2 top-2 z-20 w-72 max-h-[calc(100%-1rem)] overflow-y-auto rounded-sm border border-primary/40 bg-background/95 p-2 font-mono text-[11px] text-foreground shadow-lg backdrop-blur-sm">
-            <div className="mb-2 flex items-center justify-between border-b border-primary/30 pb-1">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-primary">▸ Jobs</div>
-                <div className="text-foreground">{headerStar?.name ?? '—'}</div>
+            <div className="mb-2 flex items-center justify-between gap-2 border-b border-primary/30 pb-1">
+              <div className="flex items-center gap-2">
+                {headerStar && <Star3D starClass={headerStar.starClass} size={44} />}
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-primary">▸ Jobs</div>
+                  <div className="text-foreground">{headerStar?.name ?? '—'}</div>
+                </div>
               </div>
               <button
                 className="text-[10px] text-muted-foreground hover:text-foreground"
