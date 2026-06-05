@@ -1,6 +1,7 @@
 // Encounter overlay — uses GameContext directly (no prop drilling)
 
 import { useGame } from '../game/GameContext';
+import Ship3D from './three/Ship3D';
 
 export default function EncounterOverlay() {
   const { state, actions } = useGame();
@@ -8,12 +9,17 @@ export default function EncounterOverlay() {
   if (!encounter) return null;
 
   const faction = encounter.factionId ? state.factions.find(f => f.id === encounter.factionId) : null;
+  const isHostile = encounter.type === 'ambush';
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-warp-in">
       <div className="max-w-lg w-full mx-4 border border-primary/30 bg-background/95 p-6">
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+          {isHostile ? (
+            <Ship3D kind="enemy" size={72} />
+          ) : (
+            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+          )}
           <h2 className="font-display text-lg tracking-widest text-primary text-glow uppercase">
             {encounter.title}
           </h2>
