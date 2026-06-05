@@ -12,6 +12,7 @@ import GameOverOverlay from '../components/GameOverOverlay';
 import MeleeArena from '../components/MeleeArena';
 import ConversationOverlay from '../components/ConversationOverlay';
 import QuestLogOverlay from '../components/QuestLogOverlay';
+import GalaxyBackground from '../components/three/GalaxyBackground';
 
 function GameView() {
   const { state } = useGame();
