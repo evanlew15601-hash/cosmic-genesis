@@ -75,7 +75,8 @@ export default function StarMap() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      ctx.fillStyle = 'hsl(230, 25%, 3%)';
+      // Translucent overlay so the 3D galaxy background bleeds through.
+      ctx.fillStyle = 'hsla(230, 25%, 3%, 0.55)';
       ctx.fillRect(0, 0, w, h);
 
       // Grid
