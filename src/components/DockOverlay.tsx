@@ -11,6 +11,8 @@ import { getMineralColor, getMineralValue } from '../game/planets';
 import { getManifestUsed } from '../game/jobs';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import Star3D from './three/Star3D';
+import Ship3D from './three/Ship3D';
 
 type DockTab = 'services' | 'jobs' | 'trade' | 'crew' | 'modules';
 
