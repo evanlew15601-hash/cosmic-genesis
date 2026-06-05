@@ -11,6 +11,8 @@ import { getMineralColor, getMineralValue } from '../game/planets';
 import { getManifestUsed } from '../game/jobs';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import Star3D from './three/Star3D';
+import Ship3D from './three/Ship3D';
 
 type DockTab = 'services' | 'jobs' | 'trade' | 'crew' | 'modules';
 
@@ -51,14 +53,15 @@ export default function DockOverlay() {
 
       <div className="relative hud-panel rounded-sm p-4 w-[380px] max-w-[90vw] max-h-[85vh] overflow-y-auto animate-warp-in">
         {/* Star header */}
-        <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-2">
-          <div className="w-3 h-3 rounded-full" style={{ backgroundColor: getStarColor(star.starClass), boxShadow: `0 0 8px ${getStarColor(star.starClass)}` }} />
-          <div>
+        <div className="flex items-center gap-3 mb-2 border-b border-primary/20 pb-2">
+          <Star3D starClass={star.starClass} size={56} />
+          <div className="flex-1">
             <h2 className="font-display text-sm tracking-widest text-foreground">{star.name}</h2>
             <p className="font-mono text-[9px] text-muted-foreground">
               {star.starClass.toUpperCase()} CLASS • {star.planets} PLANETS • {Math.round(star.resources * 100)}% RES
             </p>
           </div>
+          <Ship3D size={56} />
         </div>
 
         {/* Recent deliveries — prominent confirmation that jobs were completed */}

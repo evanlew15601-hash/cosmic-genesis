@@ -12,6 +12,7 @@ import GameOverOverlay from '../components/GameOverOverlay';
 import MeleeArena from '../components/MeleeArena';
 import ConversationOverlay from '../components/ConversationOverlay';
 import QuestLogOverlay from '../components/QuestLogOverlay';
+import GalaxyBackground from '../components/three/GalaxyBackground';
 
 function GameView() {
   const { state } = useGame();
@@ -21,6 +22,7 @@ function GameView() {
   if (state.phase === 'game_over') {
     return (
       <div className="w-full h-screen bg-background relative overflow-hidden">
+        <GalaxyBackground />
         <StarMap />
         <GameOverOverlay />
       </div>
@@ -29,6 +31,7 @@ function GameView() {
 
   return (
     <div className="w-full h-screen bg-background relative overflow-hidden">
+      <GalaxyBackground />
       <StarMap />
       <GameHUD />
 
