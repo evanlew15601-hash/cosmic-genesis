@@ -7,6 +7,7 @@ import { getMineralValue } from '../game/planets';
 import { getCargoUsed } from '../game/cargo';
 import { getModuleEffect } from '../game/crew';
 import { getManifestUsed } from '../game/jobs';
+import Star3D from './three/Star3D';
 
 export default function StarMap() {
   const { state, actions } = useGame();
