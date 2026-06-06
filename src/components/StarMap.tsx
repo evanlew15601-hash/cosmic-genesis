@@ -425,6 +425,33 @@ export default function StarMap() {
   const cargoFree = Math.max(0, cargoCapacity - cargoUsed);
   const cargoPct = cargoCapacity > 0 ? cargoUsed / cargoCapacity : 0;
   const nearCap = cargoPct >= 0.8;
+  const screenProject = useCallback((wx: number, wy: number) => {
+    const cx = viewport.width / 2;
+    const cy = viewport.height / 2;
+    return { sx: cx + (wx - camera.x) * camera.zoom, sy: cy + (wy - camera.y) * camera.zoom };
+  }, [camera, viewport.height, viewport.width]);
+  const visibleStars3D = useMemo(() => stars
+    .map((star) => {
+      const { sx, sy } = screenProject(star.x, star.y);
+      const inView = sx >= -48 && sx <= viewport.width + 48 && sy >= -48 && sy <= viewport.height + 48;
+      if (!inView) return null;
+      const r = Math.max(2, star.radius * camera.zoom * 0.7);
+      return {
+        id: star.id,
+        x: sx,
+        y: sy,
+        scale: Math.max(6, r * 1.7),
+        starClass: star.starClass,
+        explored: star.explored,
+        selected: star.id === selectedStarId,
+        objective: star.id === objective.targetStarId && objective.revealed,
+      };
+    })
+    .filter((star): star is NonNullable<typeof star> => Boolean(star)), [camera.zoom, objective.revealed, objective.targetStarId, screenProject, selectedStarId, stars, viewport.height, viewport.width]);
+  const playerShip3D = useMemo(() => {
+    const { sx, sy } = screenProject(ship.x, ship.y);
+    return { x: sx, y: sy, heading: ship.heading, thrusting: ship.thrusting, kind: 'player' as const };
+  }, [screenProject, ship.heading, ship.thrusting, ship.x, ship.y]);
 
   return (
     <div className="relative w-full h-full">
@@ -445,25 +472,8 @@ export default function StarMap() {
       <StarMapScene3D
         width={viewport.width}
         height={viewport.height}
-        stars={stars
-          .map((star) => {
-            const { sx, sy } = worldToScreen(star.x, star.y, canvasRef.current ?? ({ offsetWidth: viewport.width, offsetHeight: viewport.height } as HTMLCanvasElement));
-            const inView = sx >= -48 && sx <= viewport.width + 48 && sy >= -48 && sy <= viewport.height + 48;
-            if (!inView) return null;
-            const r = Math.max(2, star.radius * camera.zoom * 0.7);
-            return {
-              id: star.id,
-              x: sx,
-              y: sy,
-              scale: Math.max(6, r * 1.7),
-              starClass: star.starClass,
-              explored: star.explored,
-              selected: star.id === selectedStarId,
-              objective: star.id === objective.targetStarId && objective.revealed,
-            };
-          })
-          .filter((star): star is NonNullable<typeof star> => Boolean(star))}
-        ship={{ x: worldToScreen(ship.x, ship.y, canvasRef.current ?? ({ offsetWidth: viewport.width, offsetHeight: viewport.height } as HTMLCanvasElement)).sx, y: worldToScreen(ship.x, ship.y, canvasRef.current ?? ({ offsetWidth: viewport.width, offsetHeight: viewport.height } as HTMLCanvasElement)).sy, heading: ship.heading, thrusting: ship.thrusting, kind: 'player' }}
+        stars={visibleStars3D}
+        ship={playerShip3D}
       />
       {jobHoverPos && hoveredDestStar && hoveredJobs.length > 0 && (() => {
         const faction = factions.find(f => f.id === hoveredJobs[0].factionId);
