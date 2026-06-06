@@ -1,12 +1,18 @@
-// Star3D — high-fidelity inline star portrait.
-// Animated surface displacement, layered corona, ring for void/dwarf,
-// twin bodies for binary. No flat sprites; every sphere is 96+ segments.
+// Star3D — high-fidelity star rendering for portraits and restrained overhead
+// gameplay markers.
 
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useRef, useMemo } from 'react';
 import * as THREE from 'three';
 import type { StarClass } from '../../game/galaxy';
 import { getStarColor } from '../../game/galaxy';
+
+interface StarModelProps {
+  starClass: StarClass;
+  color?: string;
+  compact?: boolean;
+  pulse?: number;
+}
 
 function makeSurfaceMaterial(color: string) {
   // ShaderMaterial: animated fbm-style noise displaces brightness, no displacement
@@ -103,18 +109,25 @@ function CoronaSprite({ color, scale, opacity }: { color: string; scale: number;
   );
 }
 
-function StarBody({ color, classKind }: { color: string; classKind: StarClass }) {
+export function StarModel({ starClass, color, compact = false, pulse = 1 }: StarModelProps) {
   const core = useRef<THREE.Mesh>(null);
   const t = useRef(0);
+  const classKind = starClass;
+  const resolvedColor = color ?? getStarColor(starClass);
 
-  const radius = classKind === 'giant' ? 1.25 : classKind === 'dwarf' ? 0.7 : 1.0;
+  const radiusBase = classKind === 'giant' ? 1.25 : classKind === 'dwarf' ? 0.7 : 1.0;
+  const radius = compact ? radiusBase * 0.72 : radiusBase;
 
-  const { mat, uniforms } = useMemo(() => makeSurfaceMaterial(color), [color]);
+  const { mat, uniforms } = useMemo(() => makeSurfaceMaterial(resolvedColor), [resolvedColor]);
 
   useFrame((_, dt) => {
     t.current += dt;
     uniforms.uTime.value = t.current;
-    if (core.current) core.current.rotation.y += dt * 0.08;
+    if (core.current) {
+      core.current.rotation.y += dt * 0.08;
+      const glowScale = compact ? 1 + Math.sin(t.current * 1.6) * 0.02 * pulse : 1;
+      core.current.scale.setScalar(glowScale);
+    }
   });
 
   if (classKind === 'void') {
@@ -137,7 +150,7 @@ function StarBody({ color, classKind }: { color: string; classKind: StarClass })
             toneMapped={false}
           />
         </mesh>
-        <CoronaSprite color="#7a3aff" scale={3.4} opacity={0.4} />
+        <CoronaSprite color="#7a3aff" scale={compact ? 2.4 : 3.4} opacity={compact ? 0.2 : 0.4} />
       </group>
     );
   }
@@ -145,25 +158,24 @@ function StarBody({ color, classKind }: { color: string; classKind: StarClass })
   return (
     <group>
       <mesh ref={core} material={mat}>
-        <sphereGeometry args={[radius, 128, 128]} />
+        <sphereGeometry args={[radius, compact ? 72 : 128, compact ? 72 : 128]} />
       </mesh>
-      <CoronaSprite color={color} scale={radius * 3.4} opacity={0.55} />
-      <CoronaSprite color={color} scale={radius * 5.5} opacity={0.18} />
+      <CoronaSprite color={resolvedColor} scale={radius * (compact ? 2.2 : 3.4)} opacity={compact ? 0.28 : 0.55} />
+      {!compact && <CoronaSprite color={resolvedColor} scale={radius * 5.5} opacity={0.18} />}
       {classKind === 'binary' && (
         <group position={[radius * 2.0, 0.15, 0]}>
           <mesh material={mat} scale={0.55}>
             <sphereGeometry args={[radius, 96, 96]} />
           </mesh>
-          <CoronaSprite color={color} scale={radius * 2.0} opacity={0.5} />
+          <CoronaSprite color={resolvedColor} scale={radius * (compact ? 1.4 : 2.0)} opacity={compact ? 0.22 : 0.5} />
         </group>
       )}
-      <pointLight color={color} intensity={2.4} distance={12} />
+      {!compact && <pointLight color={resolvedColor} intensity={2.4} distance={12} />}
     </group>
   );
 }
 
 export default function Star3D({ starClass, size = 96 }: { starClass: StarClass; size?: number }) {
-  const color = getStarColor(starClass);
   return (
     <div style={{ width: size, height: size }} className="pointer-events-none">
       <Canvas
@@ -172,7 +184,7 @@ export default function Star3D({ starClass, size = 96 }: { starClass: StarClass;
         gl={{ alpha: true, antialias: true }}
       >
         <ambientLight intensity={0.05} />
-        <StarBody color={color} classKind={starClass} />
+        <StarModel starClass={starClass} />
       </Canvas>
     </div>
   );
