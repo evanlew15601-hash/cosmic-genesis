@@ -469,12 +469,14 @@ export default function StarMap() {
         onTouchEnd={handleTouchEnd}
         style={{ touchAction: 'none' }}
       />
-      <StarMapScene3D
-        width={viewport.width}
-        height={viewport.height}
-        stars={visibleStars3D}
-        ship={playerShip3D}
-      />
+      {viewport.width > 0 && viewport.height > 0 && (
+        <StarMapScene3D
+          width={viewport.width}
+          height={viewport.height}
+          stars={visibleStars3D}
+          ship={playerShip3D}
+        />
+      )}
       {jobHoverPos && hoveredDestStar && hoveredJobs.length > 0 && (() => {
         const faction = factions.find(f => f.id === hoveredJobs[0].factionId);
         const [fh, fs, fl] = (faction?.color ?? '150 80% 60%').split(' ');
