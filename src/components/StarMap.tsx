@@ -8,6 +8,7 @@ import { getCargoUsed } from '../game/cargo';
 import { getModuleEffect } from '../game/crew';
 import { getManifestUsed } from '../game/jobs';
 import Star3D from './three/Star3D';
+import StarMapScene3D from './three/StarMapScene3D';
 
 export default function StarMap() {
   const { state, actions } = useGame();
@@ -22,6 +23,7 @@ export default function StarMap() {
   const [followShip, setFollowShip] = useState(true);
   const [jobHoverDestId, setJobHoverDestId] = useState<string | null>(null);
   const [jobHoverPos, setJobHoverPos] = useState<{ x: number; y: number } | null>(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const animRef = useRef(0);
 
   const activeJobs = useMemo(
@@ -65,6 +67,7 @@ export default function StarMap() {
     const resize = () => {
       canvas.width = canvas.offsetWidth * window.devicePixelRatio;
       canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+      setViewport({ width: canvas.offsetWidth, height: canvas.offsetHeight });
     };
     resize();
     window.addEventListener('resize', resize);
@@ -76,8 +79,8 @@ export default function StarMap() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      // Translucent overlay so the 3D galaxy background bleeds through.
-      ctx.fillStyle = 'hsla(230, 25%, 3%, 0.55)';
+      // Dark, restrained playfield so navigable stars read immediately.
+      ctx.fillStyle = 'hsla(230, 25%, 3%, 0.9)';
       ctx.fillRect(0, 0, w, h);
 
       // Grid
@@ -135,7 +138,7 @@ export default function StarMap() {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Stars
+       // Stars
       for (const star of stars) {
         const { sx, sy } = worldToScreen(star.x, star.y, canvas);
         if (sx < -30 || sx > w + 30 || sy < -30 || sy > h + 30) continue;
@@ -145,16 +148,16 @@ export default function StarMap() {
         const isHovered = star.id === hovered;
         const isExplored = star.explored;
 
-        const glowR = r * (isSelected ? 5 : isHovered ? 4 : isExplored ? 2.5 : 1.2);
+         const glowR = r * (isSelected ? 4.2 : isHovered ? 3.2 : isExplored ? 2.1 : 1.1);
         const glowGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
         glowGrad.addColorStop(0, isExplored ? getStarGlow(star.starClass) : 'rgba(150,150,150,0.08)');
         glowGrad.addColorStop(1, 'transparent');
-        ctx.fillStyle = glowGrad;
-        ctx.beginPath();
-        ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
         const displayR = isSelected ? r * 1.4 : isHovered ? r * 1.2 : r;
+         ctx.fillStyle = glowGrad;
+         ctx.beginPath();
+         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
+         ctx.fill();
+
         ctx.beginPath();
         ctx.arc(sx, sy, displayR, 0, Math.PI * 2);
         ctx.fillStyle = isExplored ? getStarColor(star.starClass) : 'rgba(160,170,180,0.3)';
@@ -422,12 +425,39 @@ export default function StarMap() {
   const cargoFree = Math.max(0, cargoCapacity - cargoUsed);
   const cargoPct = cargoCapacity > 0 ? cargoUsed / cargoCapacity : 0;
   const nearCap = cargoPct >= 0.8;
+  const screenProject = useCallback((wx: number, wy: number) => {
+    const cx = viewport.width / 2;
+    const cy = viewport.height / 2;
+    return { sx: cx + (wx - camera.x) * camera.zoom, sy: cy + (wy - camera.y) * camera.zoom };
+  }, [camera, viewport.height, viewport.width]);
+  const visibleStars3D = useMemo(() => stars
+    .map((star) => {
+      const { sx, sy } = screenProject(star.x, star.y);
+      const inView = sx >= -48 && sx <= viewport.width + 48 && sy >= -48 && sy <= viewport.height + 48;
+      if (!inView) return null;
+      const r = Math.max(2, star.radius * camera.zoom * 0.7);
+      return {
+        id: star.id,
+        x: sx,
+        y: sy,
+        scale: Math.max(6, r * 1.7),
+        starClass: star.starClass,
+        explored: star.explored,
+        selected: star.id === selectedStarId,
+        objective: star.id === objective.targetStarId && objective.revealed,
+      };
+    })
+    .filter((star): star is NonNullable<typeof star> => Boolean(star)), [camera.zoom, objective.revealed, objective.targetStarId, screenProject, selectedStarId, stars, viewport.height, viewport.width]);
+  const playerShip3D = useMemo(() => {
+    const { sx, sy } = screenProject(ship.x, ship.y);
+    return { x: sx, y: sy, heading: ship.heading, thrusting: ship.thrusting, kind: 'player' as const };
+  }, [screenProject, ship.heading, ship.thrusting, ship.x, ship.y]);
 
   return (
     <div className="relative w-full h-full">
       <canvas
         ref={canvasRef}
-        className="w-full h-full"
+        className="relative z-[1] w-full h-full"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -439,6 +469,14 @@ export default function StarMap() {
         onTouchEnd={handleTouchEnd}
         style={{ touchAction: 'none' }}
       />
+      {viewport.width > 0 && viewport.height > 0 && (
+        <StarMapScene3D
+          width={viewport.width}
+          height={viewport.height}
+          stars={visibleStars3D}
+          ship={playerShip3D}
+        />
+      )}
       {jobHoverPos && hoveredDestStar && hoveredJobs.length > 0 && (() => {
         const faction = factions.find(f => f.id === hoveredJobs[0].factionId);
         const [fh, fs, fl] = (faction?.color ?? '150 80% 60%').split(' ');
