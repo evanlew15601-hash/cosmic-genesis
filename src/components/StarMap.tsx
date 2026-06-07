@@ -276,7 +276,54 @@ export default function StarMap() {
   }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, jobsByDest, jobHoverDestId]);
 
   // Mouse handlers
-  const handleMouseDown = (e: React.MouseEvent) => { setDragging(true); setDragStart({ x: e.clientX, y: e.clientY }); };
+  const getJobTargetAtCanvasPoint = useCallback((mx: number, my: number, canvas: HTMLCanvasElement) => {
+    let closestId: string | null = null;
+    let closestDist = 26;
+
+    for (const destId of jobsByDest.keys()) {
+      const dest = stars.find(s => s.id === destId);
+      if (!dest) continue;
+      const { sx, sy } = worldToScreen(dest.x, dest.y, canvas);
+      const d = Math.hypot(sx - mx, sy - my);
+      if (d < closestDist) {
+        closestDist = d;
+        closestId = destId;
+      }
+    }
+
+    return closestId;
+  }, [jobsByDest, stars, worldToScreen]);
+
+  const getTargetAtCanvasPoint = useCallback((mx: number, my: number, canvas: HTMLCanvasElement) => {
+    const jobTarget = getJobTargetAtCanvasPoint(mx, my, canvas);
+    if (jobTarget) return jobTarget;
+
+    let closestId: string | null = null;
+    let closestDist = Infinity;
+
+    for (const star of stars) {
+      const { sx, sy } = worldToScreen(star.x, star.y, canvas);
+      const d = Math.hypot(sx - mx, sy - my);
+      const hitRadius = Math.max(20, star.radius * camera.zoom * 3.2);
+      if (d <= hitRadius && d < closestDist) {
+        closestDist = d;
+        closestId = star.id;
+      }
+    }
+
+    return closestId;
+  }, [camera.zoom, getJobTargetAtCanvasPoint, stars, worldToScreen]);
+
+  const dragAnchorRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const lastTouchSelectAtRef = useRef(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    suppressClickRef.current = false;
+    setDragging(true);
+    setDragStart({ x: e.clientX, y: e.clientY });
+    dragAnchorRef.current = { x: e.clientX, y: e.clientY };
+  };
 
   const handleMouseMove = (e: React.MouseEvent) => {
     const canvas = canvasRef.current!;
@@ -291,45 +338,45 @@ export default function StarMap() {
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const { wx, wy } = screenToWorld(mx, my, canvas);
-
-    // Job marker hit-test (in world space, with generous radius)
-    let jobHit: string | null = null;
-    let jobHitDist = 22 / camera.zoom;
-    for (const destId of jobsByDest.keys()) {
-      const dest = stars.find(s => s.id === destId);
-      if (!dest) continue;
-      const d = Math.hypot(dest.x - wx, dest.y - wy);
-      if (d < jobHitDist) { jobHitDist = d; jobHit = destId; }
-    }
+    const jobHit = getJobTargetAtCanvasPoint(mx, my, canvas);
     setJobHoverDestId(jobHit);
     setJobHoverPos(jobHit ? { x: mx, y: my } : null);
 
-    let closestId: string | null = null;
-    let closestDist = 15 / camera.zoom;
-    for (const star of stars) {
-      const d = Math.hypot(star.x - wx, star.y - wy);
-      if (d < closestDist) { closestDist = d; closestId = star.id; }
-    }
+    const closestId = getTargetAtCanvasPoint(mx, my, canvas);
     setHovered(closestId);
     canvas.style.cursor = (closestId || jobHit) ? 'pointer' : dragging ? 'grabbing' : 'default';
   };
 
   const handleMouseUp = (e: React.MouseEvent) => {
-    if (dragging) {
-      const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-      const target = hovered ?? jobHoverDestId;
-      if (moved < 5 && target) {
-        // Click on a star: select AND plot course in one tap.
-        actions.selectStar(target);
-        actions.plotCourse(target);
-        setFollowShip(true);
-      } else if (moved < 5) {
-        actions.selectStar(null);
-        setFollowShip(true);
-      }
+    const canvas = canvasRef.current;
+    const dragAnchor = dragAnchorRef.current;
+    dragAnchorRef.current = null;
+    if (dragging && canvas && dragAnchor) {
+      const moved = Math.hypot(e.clientX - dragAnchor.x, e.clientY - dragAnchor.y);
+      suppressClickRef.current = moved >= 5;
     }
     setDragging(false);
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent) => {
+    if (Date.now() - lastTouchSelectAtRef.current < 450) return;
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const target = getTargetAtCanvasPoint(mx, my, canvas);
+    if (target) {
+      actions.selectStar(target);
+      actions.plotCourse(target);
+    } else {
+      actions.selectStar(null);
+    }
+    setFollowShip(true);
   };
 
   const handleDoubleClick = () => {
@@ -374,22 +421,9 @@ export default function StarMap() {
     const rect = canvas.getBoundingClientRect();
     const mx = touch.clientX - rect.left;
     const my = touch.clientY - rect.top;
-    const { wx, wy } = screenToWorld(mx, my, canvas);
-    let closestId: string | null = null;
-    let closestDist = 28 / camera.zoom; // generous tap radius
-    for (const star of stars) {
-      const d = Math.hypot(star.x - wx, star.y - wy);
-      if (d < closestDist) { closestDist = d; closestId = star.id; }
-    }
-    if (!closestId) {
-      for (const destId of jobsByDest.keys()) {
-        const dest = stars.find(s => s.id === destId);
-        if (!dest) continue;
-        const d = Math.hypot(dest.x - wx, dest.y - wy);
-        if (d < closestDist) { closestDist = d; closestId = destId; }
-      }
-    }
+    const closestId = getTargetAtCanvasPoint(mx, my, canvas);
     if (closestId) {
+      lastTouchSelectAtRef.current = Date.now();
       actions.selectStar(closestId);
       actions.plotCourse(closestId);
       setFollowShip(true);
@@ -482,6 +516,7 @@ export default function StarMap() {
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
+        onClick={handleCanvasClick}
         onDoubleClick={handleDoubleClick}
         onMouseLeave={() => { setDragging(false); setHovered(null); setJobHoverDestId(null); setJobHoverPos(null); }}
         onWheel={handleWheel}
