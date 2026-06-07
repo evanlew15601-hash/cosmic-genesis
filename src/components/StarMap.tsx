@@ -256,46 +256,17 @@ export default function StarMap() {
         ctx.setLineDash([]);
       }
 
-      // Player ship
+      // Player ship is rendered by StarMapScene3D overlay; draw only a faint
+      // halo at the ship position so the 2D layer doesn't compete with the model.
       const { sx: psx, sy: psy } = worldToScreen(ship.x, ship.y, canvas);
-      const shipSize = Math.max(8, 6 * camera.zoom);
-      const heading = ship.heading;
-
-      const shipGlow = ctx.createRadialGradient(psx, psy, 0, psx, psy, shipSize * 2.5);
-      shipGlow.addColorStop(0, 'rgba(0,220,255,0.25)');
-      shipGlow.addColorStop(1, 'transparent');
-      ctx.fillStyle = shipGlow;
+      const haloR = Math.max(12, 9 * camera.zoom);
+      const haloGrad = ctx.createRadialGradient(psx, psy, 0, psx, psy, haloR);
+      haloGrad.addColorStop(0, 'rgba(0,220,255,0.18)');
+      haloGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = haloGrad;
       ctx.beginPath();
-      ctx.arc(psx, psy, shipSize * 2.5, 0, Math.PI * 2);
+      ctx.arc(psx, psy, haloR, 0, Math.PI * 2);
       ctx.fill();
-
-      if (ship.thrusting) {
-        const trailLen = shipSize * 1.8;
-        const trailX = psx - Math.cos(heading) * trailLen;
-        const trailY = psy - Math.sin(heading) * trailLen;
-        const trailGrad = ctx.createLinearGradient(psx, psy, trailX, trailY);
-        trailGrad.addColorStop(0, 'rgba(0,200,255,0.7)');
-        trailGrad.addColorStop(1, 'transparent');
-        ctx.strokeStyle = trailGrad;
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(psx, psy); ctx.lineTo(trailX, trailY); ctx.stroke();
-      }
-
-      ctx.save();
-      ctx.translate(psx, psy);
-      ctx.rotate(heading);
-      ctx.beginPath();
-      ctx.moveTo(shipSize, 0);
-      ctx.lineTo(-shipSize * 0.6, -shipSize * 0.45);
-      ctx.lineTo(-shipSize * 0.25, 0);
-      ctx.lineTo(-shipSize * 0.6, shipSize * 0.45);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(0,240,255,0.95)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.restore();
 
       animRef.current = requestAnimationFrame(draw);
     };
@@ -347,8 +318,16 @@ export default function StarMap() {
   const handleMouseUp = (e: React.MouseEvent) => {
     if (dragging) {
       const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-      if (moved < 5 && (hovered || jobHoverDestId)) actions.selectStar(hovered ?? jobHoverDestId);
-      else if (moved < 5) { actions.selectStar(null); setFollowShip(true); }
+      const target = hovered ?? jobHoverDestId;
+      if (moved < 5 && target) {
+        // Click on a star: select AND plot course in one tap.
+        actions.selectStar(target);
+        actions.plotCourse(target);
+        setFollowShip(true);
+      } else if (moved < 5) {
+        actions.selectStar(null);
+        setFollowShip(true);
+      }
     }
     setDragging(false);
   };
