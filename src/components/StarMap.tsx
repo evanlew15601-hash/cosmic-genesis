@@ -343,8 +343,14 @@ export default function StarMap() {
     setCamera(c => ({ ...c, zoom: Math.max(0.8, Math.min(6, c.zoom * factor)) }));
   };
 
+  const tapStartRef = useRef<{ x: number; y: number } | null>(null);
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) { setDragging(true); setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY }); }
+    if (e.touches.length === 1) {
+      setDragging(true);
+      setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
+      tapStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }
   };
   const handleTouchMove = (e: React.TouchEvent) => {
     if (dragging && e.touches.length === 1) {
@@ -355,7 +361,43 @@ export default function StarMap() {
       setDragStart({ x: e.touches[0].clientX, y: e.touches[0].clientY });
     }
   };
-  const handleTouchEnd = () => setDragging(false);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const canvas = canvasRef.current;
+    const start = tapStartRef.current;
+    tapStartRef.current = null;
+    setDragging(false);
+    if (!canvas || !start) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const moved = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
+    if (moved > 8) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = touch.clientX - rect.left;
+    const my = touch.clientY - rect.top;
+    const { wx, wy } = screenToWorld(mx, my, canvas);
+    let closestId: string | null = null;
+    let closestDist = 28 / camera.zoom; // generous tap radius
+    for (const star of stars) {
+      const d = Math.hypot(star.x - wx, star.y - wy);
+      if (d < closestDist) { closestDist = d; closestId = star.id; }
+    }
+    if (!closestId) {
+      for (const destId of jobsByDest.keys()) {
+        const dest = stars.find(s => s.id === destId);
+        if (!dest) continue;
+        const d = Math.hypot(dest.x - wx, dest.y - wy);
+        if (d < closestDist) { closestDist = d; closestId = destId; }
+      }
+    }
+    if (closestId) {
+      actions.selectStar(closestId);
+      actions.plotCourse(closestId);
+      setFollowShip(true);
+    } else {
+      actions.selectStar(null);
+      setFollowShip(true);
+    }
+  };
 
   // Tooltip data for hovered job marker
   const hoveredJobs = jobHoverDestId ? jobsByDest.get(jobHoverDestId) ?? [] : [];
