@@ -316,8 +316,10 @@ export default function StarMap() {
 
   const dragAnchorRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);
+  const lastTouchSelectAtRef = useRef(0);
 
   const handleMouseDown = (e: React.MouseEvent) => {
+    suppressClickRef.current = false;
     setDragging(true);
     setDragStart({ x: e.clientX, y: e.clientY });
     dragAnchorRef.current = { x: e.clientX, y: e.clientY };
@@ -357,6 +359,7 @@ export default function StarMap() {
   };
 
   const handleCanvasClick = (e: React.MouseEvent) => {
+    if (Date.now() - lastTouchSelectAtRef.current < 450) return;
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
@@ -420,6 +423,7 @@ export default function StarMap() {
     const my = touch.clientY - rect.top;
     const closestId = getTargetAtCanvasPoint(mx, my, canvas);
     if (closestId) {
+      lastTouchSelectAtRef.current = Date.now();
       actions.selectStar(closestId);
       actions.plotCourse(closestId);
       setFollowShip(true);
