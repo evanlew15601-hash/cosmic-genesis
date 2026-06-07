@@ -57,7 +57,7 @@ export default function MeleeScene3D({ melee }: { melee: MeleeState }) {
             kind="player"
             heading={melee.player.heading}
             presentation="overhead"
-            scale={8}
+            scale={22}
             thrustStrength={melee.player.thrustVisual}
           />
         </group>
@@ -67,7 +67,7 @@ export default function MeleeScene3D({ melee }: { melee: MeleeState }) {
             kind="enemy"
             heading={melee.enemy.heading}
             presentation="overhead"
-            scale={8}
+            scale={22}
             thrustStrength={melee.enemy.thrustVisual}
           />
         </group>

@@ -135,7 +135,7 @@ export default function StarMapScene3D({
                 kind={ship.kind ?? 'player'}
                 heading={ship.heading}
                 presentation="overhead"
-                scale={6.4}
+                scale={14}
                 thrustStrength={ship.thrusting ? 0.95 : 0.2}
               />
             </group>

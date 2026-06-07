@@ -42,19 +42,19 @@ export interface MeleeState {
 const ARENA_W = 800;
 const ARENA_H = 520;
 
-const PLAYER_THRUST = 220;
-const PLAYER_TURN = 3.2;
-const PLAYER_MAX_SPEED = 240;
-const SHIELD_REGEN = 8; // per second
+const PLAYER_THRUST = 300;
+const PLAYER_TURN = 4.4;
+const PLAYER_MAX_SPEED = 280;
+const SHIELD_REGEN = 12; // per second
 const SHIELD_REGEN_DELAY = 1.5; // seconds without taking hits
 
-const ENEMY_THRUST = 180;
-const ENEMY_TURN = 2.4;
-const ENEMY_MAX_SPEED = 200;
+const ENEMY_THRUST = 150;
+const ENEMY_TURN = 1.9;
+const ENEMY_MAX_SPEED = 180;
 
-const SHOT_SPEED = 380;
-const SHOT_LIFE = 1.4;
-const SHOT_COOLDOWN = 0.45;
+const SHOT_SPEED = 460;
+const SHOT_LIFE = 1.6;
+const SHOT_COOLDOWN = 0.32;
 const SHOT_DAMAGE = 14;
 
 const DRAG = 0.992;
