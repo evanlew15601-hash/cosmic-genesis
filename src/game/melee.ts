@@ -92,6 +92,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
       maxShield: 40,
       cooldown: 0,
       thrustVisual: 0,
+      missileCooldown: 0,
+      lockProgress: 0,
     },
     enemy: {
       x: ARENA_W * 0.78,
@@ -105,6 +107,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
       maxShield: 25,
       cooldown: 0,
       thrustVisual: 0,
+      missileCooldown: 0,
+      lockProgress: 0,
     },
     projectiles: [],
     arenaW: ARENA_W,
@@ -113,6 +117,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
     result: 'ongoing',
     factionId,
     enemyName,
+    locking: false,
+    lockValid: false,
   };
 }
 
@@ -121,6 +127,7 @@ export interface MeleeInput {
   turnLeft: boolean;
   turnRight: boolean;
   fire: boolean;
+  lock: boolean; // hold to build missile lock, auto-fires on completion
   flee: boolean;
 }
 
