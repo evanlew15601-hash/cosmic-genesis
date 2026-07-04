@@ -43,13 +43,36 @@ export default function MeleeArena() {
 
     // Projectiles
     for (const p of melee.projectiles) {
+      if (p.kind === 'missile') {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = p.owner === 'player' ? 'rgba(255, 220, 120, 1)' : 'rgba(255, 140, 200, 1)';
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = p.owner === 'player' ? 'rgba(255, 180, 60, 0.9)' : 'rgba(255, 80, 160, 0.9)';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = p.owner === 'player' ? 'rgba(120, 240, 255, 1)' : 'rgba(255, 120, 90, 1)';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = p.owner === 'player' ? 'rgba(0, 220, 255, 0.8)' : 'rgba(255, 80, 60, 0.8)';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // Lock reticle on enemy while locking
+    if (melee.locking && melee.lockValid) {
+      const t = melee.player.lockProgress;
+      const r = 26 - t * 10;
+      ctx.strokeStyle = t >= 1 ? 'rgba(255, 80, 80, 0.95)' : `rgba(255, 200, 60, ${0.4 + t * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = p.owner === 'player' ? 'rgba(120, 240, 255, 1)' : 'rgba(255, 120, 90, 1)';
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = p.owner === 'player' ? 'rgba(0, 220, 255, 0.8)' : 'rgba(255, 80, 60, 0.8)';
-      ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.arc(melee.enemy.x, melee.enemy.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     const drawShield = (
@@ -110,9 +133,24 @@ export default function MeleeArena() {
           <MeleeScene3D melee={melee} />
         </div>
 
-        <p className="font-mono text-[9px] text-muted-foreground/60 mt-2 tracking-widest text-center">
-          W THRUST • A/D TURN • SPACE FIRE • Q FLEE (REACH EDGE)
-        </p>
+        <div className="flex items-center justify-between font-mono text-[9px] text-muted-foreground/70 mt-2 tracking-widest">
+          <span>W THRUST • A/D TURN • SPACE FIRE • SHIFT/F LOCK MISSILE • Q FLEE (REACH EDGE)</span>
+          <span className={
+            melee.player.missileCooldown > 0
+              ? 'text-muted-foreground/50'
+              : melee.player.lockProgress >= 1
+                ? 'text-destructive'
+                : melee.locking && melee.lockValid
+                  ? 'text-yellow-400'
+                  : 'text-primary/70'
+          }>
+            {melee.player.missileCooldown > 0
+              ? `MISSILE ${melee.player.missileCooldown.toFixed(1)}s`
+              : melee.locking && melee.lockValid
+                ? `LOCK ${Math.round(melee.player.lockProgress * 100)}%`
+                : 'MISSILE READY'}
+          </span>
+        </div>
 
         {over && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/90">

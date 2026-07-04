@@ -14,8 +14,10 @@ export interface MeleeShip {
   maxHull: number;
   shield: number;
   maxShield: number;
-  cooldown: number; // seconds until next shot
+  cooldown: number; // seconds until next primary shot
   thrustVisual: number; // 0..1 for engine flame
+  missileCooldown: number; // seconds until missile ready
+  lockProgress: number; // 0..1 lock-on charge
 }
 
 export interface MeleeProjectile {
@@ -25,6 +27,8 @@ export interface MeleeProjectile {
   vy: number;
   life: number;
   owner: 'player' | 'enemy';
+  kind: 'bolt' | 'missile';
+  turnRate?: number; // for homing
 }
 
 export interface MeleeState {
@@ -37,27 +41,42 @@ export interface MeleeState {
   result: MeleeResult;
   factionId: string | null;
   enemyName: string;
+  locking: boolean; // player currently holding lock
+  lockValid: boolean; // enemy in lock cone this tick
 }
 
 const ARENA_W = 800;
 const ARENA_H = 520;
 
-const PLAYER_THRUST = 260;
-const PLAYER_TURN = 3.6;
-const PLAYER_MAX_SPEED = 230;
-const SHIELD_REGEN = 12; // per second
-const SHIELD_REGEN_DELAY = 1.5; // seconds without taking hits
+// Player — snappy, responsive
+const PLAYER_THRUST = 340;
+const PLAYER_TURN = 5.0;
+const PLAYER_MAX_SPEED = 260;
+const SHIELD_REGEN = 14; // per second
 
-const ENEMY_THRUST = 150;
-const ENEMY_TURN = 1.9;
-const ENEMY_MAX_SPEED = 180;
+// Enemy — deliberately outclassed on turn/speed so player can dictate range
+const ENEMY_THRUST = 155;
+const ENEMY_TURN = 1.7;
+const ENEMY_MAX_SPEED = 175;
 
-const SHOT_SPEED = 460;
-const SHOT_LIFE = 1.6;
-const SHOT_COOLDOWN = 0.32;
+// Primary bolt cannon
+const SHOT_SPEED = 500;
+const SHOT_LIFE = 1.5;
+const PLAYER_SHOT_COOLDOWN = 0.26;
+const ENEMY_SHOT_COOLDOWN = 0.55;
 const SHOT_DAMAGE = 14;
 
-const DRAG = 0.982;
+// Lock-on missile (player-only secondary)
+const LOCK_CONE = 0.32; // radians half-angle for valid lock
+const LOCK_RANGE = 460;
+const LOCK_TIME = 1.1; // seconds of continuous lock to fire
+const MISSILE_COOLDOWN = 5.0; // seconds after firing
+const MISSILE_SPEED = 320;
+const MISSILE_TURN = 3.6;
+const MISSILE_LIFE = 4.0;
+const MISSILE_DAMAGE = 36;
+
+const DRAG = 0.975;
 
 export function createMeleeState(playerHull: number, playerMaxHull: number, factionId: string | null, enemyName = 'Skirmisher'): MeleeState {
   return {
@@ -73,6 +92,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
       maxShield: 40,
       cooldown: 0,
       thrustVisual: 0,
+      missileCooldown: 0,
+      lockProgress: 0,
     },
     enemy: {
       x: ARENA_W * 0.78,
@@ -86,6 +107,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
       maxShield: 25,
       cooldown: 0,
       thrustVisual: 0,
+      missileCooldown: 0,
+      lockProgress: 0,
     },
     projectiles: [],
     arenaW: ARENA_W,
@@ -94,6 +117,8 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
     result: 'ongoing',
     factionId,
     enemyName,
+    locking: false,
+    lockValid: false,
   };
 }
 
@@ -102,6 +127,7 @@ export interface MeleeInput {
   turnLeft: boolean;
   turnRight: boolean;
   fire: boolean;
+  lock: boolean; // hold to build missile lock, auto-fires on completion
   flee: boolean;
 }
 
@@ -121,7 +147,7 @@ function applyDamage(ship: MeleeShip, dmg: number): number {
 
 function fireShot(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy') {
   if (ship.cooldown > 0 || ship.hull <= 0) return;
-  ship.cooldown = SHOT_COOLDOWN;
+  ship.cooldown = owner === 'player' ? PLAYER_SHOT_COOLDOWN : ENEMY_SHOT_COOLDOWN;
   const noseOffset = 16;
   const nx = ship.x + Math.cos(ship.heading) * noseOffset;
   const ny = ship.y + Math.sin(ship.heading) * noseOffset;
@@ -132,6 +158,23 @@ function fireShot(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy')
     vy: ship.vy + Math.sin(ship.heading) * SHOT_SPEED,
     life: SHOT_LIFE,
     owner,
+    kind: 'bolt',
+  });
+}
+
+function fireMissile(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy') {
+  const noseOffset = 18;
+  const nx = ship.x + Math.cos(ship.heading) * noseOffset;
+  const ny = ship.y + Math.sin(ship.heading) * noseOffset;
+  state.projectiles.push({
+    x: nx,
+    y: ny,
+    vx: Math.cos(ship.heading) * MISSILE_SPEED,
+    vy: Math.sin(ship.heading) * MISSILE_SPEED,
+    life: MISSILE_LIFE,
+    owner,
+    kind: 'missile',
+    turnRate: MISSILE_TURN,
   });
 }
 
@@ -145,13 +188,13 @@ function aiInput(state: MeleeState): MeleeInput {
   let delta = desired - e.heading;
   while (delta > Math.PI) delta -= Math.PI * 2;
   while (delta < -Math.PI) delta += Math.PI * 2;
-  const turnLeft = delta < -0.05;
-  const turnRight = delta > 0.05;
-  // Thrust when far, drift/strafe when close
-  const thrust = dist > 180 || (dist > 90 && Math.abs(delta) < 0.4);
-  // Fire when roughly aimed and in range
-  const fire = Math.abs(delta) < 0.18 && dist < 320;
-  return { thrust, turnLeft, turnRight, fire, flee: false };
+  const turnLeft = delta < -0.06;
+  const turnRight = delta > 0.06;
+  // Keep at engagement range — approach if far, coast if close
+  const thrust = dist > 220 || (dist > 130 && Math.abs(delta) < 0.35);
+  // Tighter aim cone so misses feel earned; shorter effective range
+  const fire = Math.abs(delta) < 0.14 && dist < 300;
+  return { thrust, turnLeft, turnRight, fire, lock: false, flee: false };
 }
 
 function tickShip(ship: MeleeShip, input: MeleeInput, dt: number, thrustPower: number, turnRate: number, maxSpeed: number) {
@@ -214,31 +257,72 @@ export function tickMelee(state: MeleeState, playerInput: MeleeInput, dt: number
   next.enemy.x = wrap(next.enemy.x, ARENA_W);
   next.enemy.y = wrap(next.enemy.y, ARENA_H);
 
-  // Fire
+  // Missile lock (player secondary)
+  next.player.missileCooldown = Math.max(0, next.player.missileCooldown - dt);
+  const mdx = next.enemy.x - next.player.x;
+  const mdy = next.enemy.y - next.player.y;
+  const mdist = Math.hypot(mdx, mdy);
+  let mdelta = Math.atan2(mdy, mdx) - next.player.heading;
+  while (mdelta > Math.PI) mdelta -= Math.PI * 2;
+  while (mdelta < -Math.PI) mdelta += Math.PI * 2;
+  const lockCandidate = Math.abs(mdelta) < LOCK_CONE && mdist < LOCK_RANGE;
+  next.lockValid = lockCandidate;
+  next.locking = playerInput.lock && next.player.missileCooldown <= 0;
+  if (next.locking && lockCandidate) {
+    next.player.lockProgress = Math.min(1, next.player.lockProgress + dt / LOCK_TIME);
+    if (next.player.lockProgress >= 1) {
+      fireMissile(next, next.player, 'player');
+      next.player.lockProgress = 0;
+      next.player.missileCooldown = MISSILE_COOLDOWN;
+      next.locking = false;
+    }
+  } else {
+    // Decay lock when losing target or releasing
+    next.player.lockProgress = Math.max(0, next.player.lockProgress - dt * 1.5);
+  }
+
+  // Fire primary
   if (playerInput.fire) fireShot(next, next.player, 'player');
   if (ai.fire) fireShot(next, next.enemy, 'enemy');
 
   // Tick projectiles + collision
-  const playerHitGrace = next.elapsed > 0.5;
+  const playerHitGrace = next.elapsed > 0.75;
   let playerHitThisTick = false;
   let enemyHitThisTick = false;
   for (const proj of next.projectiles) {
+    // Homing steering for missiles
+    if (proj.kind === 'missile' && proj.turnRate) {
+      const target = proj.owner === 'player' ? next.enemy : next.player;
+      const tdx = target.x - proj.x;
+      const tdy = target.y - proj.y;
+      const desired = Math.atan2(tdy, tdx);
+      const currentHeading = Math.atan2(proj.vy, proj.vx);
+      let td = desired - currentHeading;
+      while (td > Math.PI) td -= Math.PI * 2;
+      while (td < -Math.PI) td += Math.PI * 2;
+      const turn = Math.max(-proj.turnRate * dt, Math.min(proj.turnRate * dt, td));
+      const newHeading = currentHeading + turn;
+      proj.vx = Math.cos(newHeading) * MISSILE_SPEED;
+      proj.vy = Math.sin(newHeading) * MISSILE_SPEED;
+    }
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
     proj.life -= dt;
     if (proj.x < 0 || proj.x > ARENA_W || proj.y < 0 || proj.y > ARENA_H) proj.life = 0;
     if (proj.life <= 0) continue;
+    const dmg = proj.kind === 'missile' ? MISSILE_DAMAGE : SHOT_DAMAGE;
+    const radius = proj.kind === 'missile' ? SHIP_RADIUS + 6 : SHIP_RADIUS + SHOT_RADIUS;
     if (proj.owner === 'player') {
       const d = Math.hypot(proj.x - next.enemy.x, proj.y - next.enemy.y);
-      if (d < SHIP_RADIUS + SHOT_RADIUS) {
-        applyDamage(next.enemy, SHOT_DAMAGE);
+      if (d < radius) {
+        applyDamage(next.enemy, dmg);
         proj.life = 0;
         enemyHitThisTick = true;
       }
     } else {
       const d = Math.hypot(proj.x - next.player.x, proj.y - next.player.y);
-      if (d < SHIP_RADIUS + SHOT_RADIUS && playerHitGrace) {
-        applyDamage(next.player, SHOT_DAMAGE);
+      if (d < radius && playerHitGrace) {
+        applyDamage(next.player, dmg);
         proj.life = 0;
         playerHitThisTick = true;
       }
