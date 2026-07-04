@@ -2,7 +2,7 @@ import { Canvas } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { StarClass } from '../../game/galaxy';
-import { ShipModel, type ShipKind } from './Ship3D';
+import { ShipModel, worldHeadingToShipHeading, type ShipKind } from './Ship3D';
 import { StarModel } from './Star3D';
 
 export interface ScreenStar3D {
@@ -32,17 +32,22 @@ function TrailBeads({
   points,
   width,
   height,
+  heading,
 }: {
   points: Array<{ x: number; y: number }>;
   width: number;
   height: number;
+  heading: number;
 }) {
   return (
     <group>
       {points.map((point, index) => {
         const fade = (index + 1) / points.length;
+        const offset = 13 + (points.length - index) * 2.4;
+        const backX = point.x - Math.cos(heading) * offset;
+        const backY = point.y - Math.sin(heading) * offset;
         return (
-          <mesh key={`${point.x}-${point.y}-${index}`} position={toScene(point.x, point.y, width, height)}>
+          <mesh key={`${point.x}-${point.y}-${index}`} position={toScene(backX, backY, width, height)}>
             <sphereGeometry args={[1.5 + fade * 1.7, 14, 14]} />
             <meshBasicMaterial
               color="#66e6ff"
@@ -129,8 +134,19 @@ export default function StarMapScene3D({
 
         {ship && (
           <>
-            {trailPoints.length > 1 && <TrailBeads points={trailPoints} width={width} height={height} />}
+            {trailPoints.length > 1 && <TrailBeads points={trailPoints} width={width} height={height} heading={ship.heading} />}
             <group position={toScene(ship.x, ship.y, width, height)}>
+              <mesh rotation={[0, 0, worldHeadingToShipHeading(ship.heading)]} position={[0, 0, -1]}>
+                <coneGeometry args={[6, 16, 3]} />
+                <meshBasicMaterial
+                  color="#5be7ff"
+                  transparent
+                  opacity={0.18}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                  toneMapped={false}
+                />
+              </mesh>
               <ShipModel
                 kind={ship.kind ?? 'player'}
                 heading={ship.heading}
