@@ -24,12 +24,12 @@ export interface ShipPhysics {
 }
 
 // Physics constants — adapted from UQM ratios
-const THRUST_POWER = 120;
-const MAX_SPEED = 200;
-const DRIFT_DECAY = 0.985;
+const THRUST_POWER = 150;
+const MAX_SPEED = 175;
+const DRIFT_DECAY = 0.975;
 const FUEL_PER_DISTANCE = 0.1;    // 1 fuel per 10 distance (UQM ratio)
-const ARRIVAL_THRESHOLD = 8;
-const COURSE_CORRECTION_RATE = 3.5;
+const ARRIVAL_THRESHOLD = 12;
+const COURSE_CORRECTION_RATE = 4.6;
 const DOCK_THRESHOLD = 12;        // distance to auto-dock at star
 
 export function createShipPhysics(startX: number, startY: number): ShipPhysics {
@@ -75,6 +75,7 @@ export function tickShipPhysics(
   }
 
   let { x, y, vx, vy, heading, distanceAccum, courseTarget, autopilot } = ship;
+  let autopilotBraking = false;
 
   // Autopilot: compute heading toward target, with proper alignment + braking.
   // Avoids "slingshot" overshoot by cutting thrust (or counter-thrusting) when
@@ -111,19 +112,15 @@ export function tickShipPhysics(
       // Too far off heading — turn in place, don't thrust
       thrustInput = false;
     } else if (needsBrake) {
-      // Close enough that we need to bleed off speed
-      if (speed > 4) {
-        // Flip heading to retro-thrust against current velocity
-        heading = Math.atan2(-vy, -vx);
-        thrustInput = true;
-      } else {
-        thrustInput = false;
-      }
+      // Close enough that we need to bleed off speed. Keep the bow pointed at
+      // the destination so the ship front/back never visually reverses.
+      thrustInput = false;
+      autopilotBraking = true;
     } else {
       thrustInput = Math.abs(angleDiff) < Math.PI / 4;
     }
   } else {
-    heading += turnInput * 3.0 * dt;
+    heading += turnInput * 3.8 * dt;
   }
 
   while (heading > Math.PI) heading -= 2 * Math.PI;
@@ -145,8 +142,9 @@ export function tickShipPhysics(
   }
 
   if (!thrustInput) {
-    vx *= DRIFT_DECAY;
-    vy *= DRIFT_DECAY;
+    const decay = autopilotBraking ? 0.88 : DRIFT_DECAY;
+    vx *= decay;
+    vy *= decay;
     if (Math.abs(vx) < 0.1 && Math.abs(vy) < 0.1) {
       vx = 0;
       vy = 0;
