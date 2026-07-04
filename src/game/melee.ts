@@ -42,9 +42,9 @@ export interface MeleeState {
 const ARENA_W = 800;
 const ARENA_H = 520;
 
-const PLAYER_THRUST = 300;
-const PLAYER_TURN = 4.4;
-const PLAYER_MAX_SPEED = 280;
+const PLAYER_THRUST = 260;
+const PLAYER_TURN = 3.6;
+const PLAYER_MAX_SPEED = 230;
 const SHIELD_REGEN = 12; // per second
 const SHIELD_REGEN_DELAY = 1.5; // seconds without taking hits
 
@@ -57,7 +57,7 @@ const SHOT_LIFE = 1.6;
 const SHOT_COOLDOWN = 0.32;
 const SHOT_DAMAGE = 14;
 
-const DRAG = 0.992;
+const DRAG = 0.982;
 
 export function createMeleeState(playerHull: number, playerMaxHull: number, factionId: string | null, enemyName = 'Skirmisher'): MeleeState {
   return {
@@ -157,6 +157,8 @@ function aiInput(state: MeleeState): MeleeInput {
 function tickShip(ship: MeleeShip, input: MeleeInput, dt: number, thrustPower: number, turnRate: number, maxSpeed: number) {
   if (input.turnLeft) ship.heading -= turnRate * dt;
   if (input.turnRight) ship.heading += turnRate * dt;
+  while (ship.heading > Math.PI) ship.heading -= Math.PI * 2;
+  while (ship.heading < -Math.PI) ship.heading += Math.PI * 2;
   if (input.thrust) {
     ship.vx += Math.cos(ship.heading) * thrustPower * dt;
     ship.vy += Math.sin(ship.heading) * thrustPower * dt;
