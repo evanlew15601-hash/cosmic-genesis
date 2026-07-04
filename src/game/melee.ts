@@ -14,8 +14,10 @@ export interface MeleeShip {
   maxHull: number;
   shield: number;
   maxShield: number;
-  cooldown: number; // seconds until next shot
+  cooldown: number; // seconds until next primary shot
   thrustVisual: number; // 0..1 for engine flame
+  missileCooldown: number; // seconds until missile ready
+  lockProgress: number; // 0..1 lock-on charge
 }
 
 export interface MeleeProjectile {
@@ -25,6 +27,8 @@ export interface MeleeProjectile {
   vy: number;
   life: number;
   owner: 'player' | 'enemy';
+  kind: 'bolt' | 'missile';
+  turnRate?: number; // for homing
 }
 
 export interface MeleeState {
@@ -37,27 +41,42 @@ export interface MeleeState {
   result: MeleeResult;
   factionId: string | null;
   enemyName: string;
+  locking: boolean; // player currently holding lock
+  lockValid: boolean; // enemy in lock cone this tick
 }
 
 const ARENA_W = 800;
 const ARENA_H = 520;
 
-const PLAYER_THRUST = 260;
-const PLAYER_TURN = 3.6;
-const PLAYER_MAX_SPEED = 230;
-const SHIELD_REGEN = 12; // per second
-const SHIELD_REGEN_DELAY = 1.5; // seconds without taking hits
+// Player — snappy, responsive
+const PLAYER_THRUST = 340;
+const PLAYER_TURN = 5.0;
+const PLAYER_MAX_SPEED = 260;
+const SHIELD_REGEN = 14; // per second
 
-const ENEMY_THRUST = 150;
-const ENEMY_TURN = 1.9;
-const ENEMY_MAX_SPEED = 180;
+// Enemy — deliberately outclassed on turn/speed so player can dictate range
+const ENEMY_THRUST = 155;
+const ENEMY_TURN = 1.7;
+const ENEMY_MAX_SPEED = 175;
 
-const SHOT_SPEED = 460;
-const SHOT_LIFE = 1.6;
-const SHOT_COOLDOWN = 0.32;
+// Primary bolt cannon
+const SHOT_SPEED = 500;
+const SHOT_LIFE = 1.5;
+const PLAYER_SHOT_COOLDOWN = 0.26;
+const ENEMY_SHOT_COOLDOWN = 0.55;
 const SHOT_DAMAGE = 14;
 
-const DRAG = 0.982;
+// Lock-on missile (player-only secondary)
+const LOCK_CONE = 0.32; // radians half-angle for valid lock
+const LOCK_RANGE = 460;
+const LOCK_TIME = 1.1; // seconds of continuous lock to fire
+const MISSILE_COOLDOWN = 5.0; // seconds after firing
+const MISSILE_SPEED = 320;
+const MISSILE_TURN = 3.6;
+const MISSILE_LIFE = 4.0;
+const MISSILE_DAMAGE = 36;
+
+const DRAG = 0.975;
 
 export function createMeleeState(playerHull: number, playerMaxHull: number, factionId: string | null, enemyName = 'Skirmisher'): MeleeState {
   return {
