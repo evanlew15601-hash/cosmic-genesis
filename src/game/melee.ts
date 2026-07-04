@@ -147,7 +147,7 @@ function applyDamage(ship: MeleeShip, dmg: number): number {
 
 function fireShot(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy') {
   if (ship.cooldown > 0 || ship.hull <= 0) return;
-  ship.cooldown = SHOT_COOLDOWN;
+  ship.cooldown = owner === 'player' ? PLAYER_SHOT_COOLDOWN : ENEMY_SHOT_COOLDOWN;
   const noseOffset = 16;
   const nx = ship.x + Math.cos(ship.heading) * noseOffset;
   const ny = ship.y + Math.sin(ship.heading) * noseOffset;
@@ -158,6 +158,23 @@ function fireShot(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy')
     vy: ship.vy + Math.sin(ship.heading) * SHOT_SPEED,
     life: SHOT_LIFE,
     owner,
+    kind: 'bolt',
+  });
+}
+
+function fireMissile(state: MeleeState, ship: MeleeShip, owner: 'player' | 'enemy') {
+  const noseOffset = 18;
+  const nx = ship.x + Math.cos(ship.heading) * noseOffset;
+  const ny = ship.y + Math.sin(ship.heading) * noseOffset;
+  state.projectiles.push({
+    x: nx,
+    y: ny,
+    vx: Math.cos(ship.heading) * MISSILE_SPEED,
+    vy: Math.sin(ship.heading) * MISSILE_SPEED,
+    life: MISSILE_LIFE,
+    owner,
+    kind: 'missile',
+    turnRate: MISSILE_TURN,
   });
 }
 
@@ -171,13 +188,13 @@ function aiInput(state: MeleeState): MeleeInput {
   let delta = desired - e.heading;
   while (delta > Math.PI) delta -= Math.PI * 2;
   while (delta < -Math.PI) delta += Math.PI * 2;
-  const turnLeft = delta < -0.05;
-  const turnRight = delta > 0.05;
-  // Thrust when far, drift/strafe when close
-  const thrust = dist > 180 || (dist > 90 && Math.abs(delta) < 0.4);
-  // Fire when roughly aimed and in range
-  const fire = Math.abs(delta) < 0.18 && dist < 320;
-  return { thrust, turnLeft, turnRight, fire, flee: false };
+  const turnLeft = delta < -0.06;
+  const turnRight = delta > 0.06;
+  // Keep at engagement range — approach if far, coast if close
+  const thrust = dist > 220 || (dist > 130 && Math.abs(delta) < 0.35);
+  // Tighter aim cone so misses feel earned; shorter effective range
+  const fire = Math.abs(delta) < 0.14 && dist < 300;
+  return { thrust, turnLeft, turnRight, fire, lock: false, flee: false };
 }
 
 function tickShip(ship: MeleeShip, input: MeleeInput, dt: number, thrustPower: number, turnRate: number, maxSpeed: number) {
