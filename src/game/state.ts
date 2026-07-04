@@ -944,6 +944,7 @@ export function useGameState() {
           turnLeft: keys.has('a') || keys.has('arrowleft'),
           turnRight: keys.has('d') || keys.has('arrowright'),
           fire: keys.has(' ') || keys.has('spacebar'),
+          lock: keys.has('shift') || keys.has('f'),
           flee: keys.has('q'),
         };
         const next = tickMelee(prev.melee, input, dt);
