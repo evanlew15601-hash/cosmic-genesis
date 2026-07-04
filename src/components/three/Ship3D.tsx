@@ -56,6 +56,10 @@ function buildWingGeometry(): THREE.ExtrudeGeometry {
   return g;
 }
 
+export function worldHeadingToShipHeading(heading: number): number {
+  return -heading;
+}
+
 export function ShipModel({
   kind = 'player',
   heading = 0,
@@ -112,9 +116,10 @@ export function ShipModel({
   const innerRotation = presentation === 'overhead'
     ? [-Math.PI / 2, 0, -Math.PI / 2] as [number, number, number]
     : [0.18, 0, 0] as [number, number, number];
+  const overheadHeading = worldHeadingToShipHeading(heading);
 
   return (
-    <group rotation={presentation === 'overhead' ? [0, 0, heading] : [0, 0, 0]} scale={scale}>
+    <group rotation={presentation === 'overhead' ? [0, 0, overheadHeading] : [0, 0, 0]} scale={scale}>
       <group ref={group} rotation={innerRotation}>
         <mesh geometry={fuselage} castShadow>
           <meshStandardMaterial
@@ -197,6 +202,13 @@ export function ShipModel({
             />
           </mesh>
         </group>
+
+        {presentation === 'overhead' && (
+          <mesh position={[0, 1.22, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[0.11, 0.3, 24]} />
+            <meshBasicMaterial color={palette.trim} toneMapped={false} />
+          </mesh>
+        )}
 
         {light && <pointLight position={[0, -1.2, 0]} color={palette.thrust} intensity={1.4} distance={3.2} />}
       </group>
