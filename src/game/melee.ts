@@ -257,31 +257,72 @@ export function tickMelee(state: MeleeState, playerInput: MeleeInput, dt: number
   next.enemy.x = wrap(next.enemy.x, ARENA_W);
   next.enemy.y = wrap(next.enemy.y, ARENA_H);
 
-  // Fire
+  // Missile lock (player secondary)
+  next.player.missileCooldown = Math.max(0, next.player.missileCooldown - dt);
+  const mdx = next.enemy.x - next.player.x;
+  const mdy = next.enemy.y - next.player.y;
+  const mdist = Math.hypot(mdx, mdy);
+  let mdelta = Math.atan2(mdy, mdx) - next.player.heading;
+  while (mdelta > Math.PI) mdelta -= Math.PI * 2;
+  while (mdelta < -Math.PI) mdelta += Math.PI * 2;
+  const lockCandidate = Math.abs(mdelta) < LOCK_CONE && mdist < LOCK_RANGE;
+  next.lockValid = lockCandidate;
+  next.locking = playerInput.lock && next.player.missileCooldown <= 0;
+  if (next.locking && lockCandidate) {
+    next.player.lockProgress = Math.min(1, next.player.lockProgress + dt / LOCK_TIME);
+    if (next.player.lockProgress >= 1) {
+      fireMissile(next, next.player, 'player');
+      next.player.lockProgress = 0;
+      next.player.missileCooldown = MISSILE_COOLDOWN;
+      next.locking = false;
+    }
+  } else {
+    // Decay lock when losing target or releasing
+    next.player.lockProgress = Math.max(0, next.player.lockProgress - dt * 1.5);
+  }
+
+  // Fire primary
   if (playerInput.fire) fireShot(next, next.player, 'player');
   if (ai.fire) fireShot(next, next.enemy, 'enemy');
 
   // Tick projectiles + collision
-  const playerHitGrace = next.elapsed > 0.5;
+  const playerHitGrace = next.elapsed > 0.75;
   let playerHitThisTick = false;
   let enemyHitThisTick = false;
   for (const proj of next.projectiles) {
+    // Homing steering for missiles
+    if (proj.kind === 'missile' && proj.turnRate) {
+      const target = proj.owner === 'player' ? next.enemy : next.player;
+      const tdx = target.x - proj.x;
+      const tdy = target.y - proj.y;
+      const desired = Math.atan2(tdy, tdx);
+      const currentHeading = Math.atan2(proj.vy, proj.vx);
+      let td = desired - currentHeading;
+      while (td > Math.PI) td -= Math.PI * 2;
+      while (td < -Math.PI) td += Math.PI * 2;
+      const turn = Math.max(-proj.turnRate * dt, Math.min(proj.turnRate * dt, td));
+      const newHeading = currentHeading + turn;
+      proj.vx = Math.cos(newHeading) * MISSILE_SPEED;
+      proj.vy = Math.sin(newHeading) * MISSILE_SPEED;
+    }
     proj.x += proj.vx * dt;
     proj.y += proj.vy * dt;
     proj.life -= dt;
     if (proj.x < 0 || proj.x > ARENA_W || proj.y < 0 || proj.y > ARENA_H) proj.life = 0;
     if (proj.life <= 0) continue;
+    const dmg = proj.kind === 'missile' ? MISSILE_DAMAGE : SHOT_DAMAGE;
+    const radius = proj.kind === 'missile' ? SHIP_RADIUS + 6 : SHIP_RADIUS + SHOT_RADIUS;
     if (proj.owner === 'player') {
       const d = Math.hypot(proj.x - next.enemy.x, proj.y - next.enemy.y);
-      if (d < SHIP_RADIUS + SHOT_RADIUS) {
-        applyDamage(next.enemy, SHOT_DAMAGE);
+      if (d < radius) {
+        applyDamage(next.enemy, dmg);
         proj.life = 0;
         enemyHitThisTick = true;
       }
     } else {
       const d = Math.hypot(proj.x - next.player.x, proj.y - next.player.y);
-      if (d < SHIP_RADIUS + SHOT_RADIUS && playerHitGrace) {
-        applyDamage(next.player, SHOT_DAMAGE);
+      if (d < radius && playerHitGrace) {
+        applyDamage(next.player, dmg);
         proj.life = 0;
         playerHitThisTick = true;
       }
