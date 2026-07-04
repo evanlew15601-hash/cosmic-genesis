@@ -133,9 +133,24 @@ export default function MeleeArena() {
           <MeleeScene3D melee={melee} />
         </div>
 
-        <p className="font-mono text-[9px] text-muted-foreground/60 mt-2 tracking-widest text-center">
-          W THRUST • A/D TURN • SPACE FIRE • Q FLEE (REACH EDGE)
-        </p>
+        <div className="flex items-center justify-between font-mono text-[9px] text-muted-foreground/70 mt-2 tracking-widest">
+          <span>W THRUST • A/D TURN • SPACE FIRE • SHIFT/F LOCK MISSILE • Q FLEE (REACH EDGE)</span>
+          <span className={
+            melee.player.missileCooldown > 0
+              ? 'text-muted-foreground/50'
+              : melee.player.lockProgress >= 1
+                ? 'text-destructive'
+                : melee.locking && melee.lockValid
+                  ? 'text-yellow-400'
+                  : 'text-primary/70'
+          }>
+            {melee.player.missileCooldown > 0
+              ? `MISSILE ${melee.player.missileCooldown.toFixed(1)}s`
+              : melee.locking && melee.lockValid
+                ? `LOCK ${Math.round(melee.player.lockProgress * 100)}%`
+                : 'MISSILE READY'}
+          </span>
+        </div>
 
         {over && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/90">
