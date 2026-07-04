@@ -314,6 +314,12 @@ export default function StarMap() {
     return closestId;
   }, [camera.zoom, getJobTargetAtCanvasPoint, stars, worldToScreen]);
 
+  const commitStarCourse = useCallback((targetId: string) => {
+    actions.selectStar(targetId);
+    actions.plotCourse(targetId);
+    setFollowShip(true);
+  }, [actions]);
+
   const dragAnchorRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);
   const lastTouchSelectAtRef = useRef(0);
@@ -371,8 +377,7 @@ export default function StarMap() {
     const my = e.clientY - rect.top;
     const target = getTargetAtCanvasPoint(mx, my, canvas);
     if (target) {
-      actions.selectStar(target);
-      actions.plotCourse(target);
+      commitStarCourse(target);
     } else {
       actions.selectStar(null);
     }
@@ -424,9 +429,7 @@ export default function StarMap() {
     const closestId = getTargetAtCanvasPoint(mx, my, canvas);
     if (closestId) {
       lastTouchSelectAtRef.current = Date.now();
-      actions.selectStar(closestId);
-      actions.plotCourse(closestId);
-      setFollowShip(true);
+      commitStarCourse(closestId);
     } else {
       actions.selectStar(null);
       setFollowShip(true);
@@ -533,6 +536,42 @@ export default function StarMap() {
           ship={playerShip3D}
         />
       )}
+      <div className="pointer-events-none absolute inset-0 z-[3]">
+        {visibleStars3D.map((star) => {
+          const hitSize = Math.max(36, star.scale * 3.2);
+          return (
+            <button
+              key={`hit-${star.id}`}
+              type="button"
+              aria-label={`Set course to ${stars.find(s => s.id === star.id)?.name ?? 'star'}`}
+              className="pointer-events-auto absolute rounded-full bg-transparent p-0 outline-none"
+              style={{
+                left: star.x - hitSize / 2,
+                top: star.y - hitSize / 2,
+                width: hitSize,
+                height: hitSize,
+              }}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                dragAnchorRef.current = { x: event.clientX, y: event.clientY };
+              }}
+              onPointerUp={(event) => {
+                event.stopPropagation();
+                const anchor = dragAnchorRef.current;
+                dragAnchorRef.current = null;
+                if (anchor && Math.hypot(event.clientX - anchor.x, event.clientY - anchor.y) > 8) return;
+                commitStarCourse(star.id);
+              }}
+              onPointerEnter={() => setHovered(star.id)}
+              onPointerLeave={() => setHovered(null)}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                commitStarCourse(star.id);
+              }}
+            />
+          );
+        })}
+      </div>
       {jobHoverPos && hoveredDestStar && hoveredJobs.length > 0 && (() => {
         const faction = factions.find(f => f.id === hoveredJobs[0].factionId);
         const [fh, fs, fl] = (faction?.color ?? '150 80% 60%').split(' ');
