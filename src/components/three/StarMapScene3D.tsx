@@ -136,7 +136,7 @@ export default function StarMapScene3D({
           <>
             {trailPoints.length > 1 && <TrailBeads points={trailPoints} width={width} height={height} heading={ship.heading} />}
             <group position={toScene(ship.x, ship.y, width, height)}>
-              <mesh rotation={[0, 0, worldHeadingToShipHeading(ship.heading)]} position={[0, 0, -1]}>
+              <mesh rotation={[0, 0, worldHeadingToShipHeading(ship.heading) - Math.PI / 2]} position={[0, 0, -1]}>
                 <coneGeometry args={[6, 16, 3]} />
                 <meshBasicMaterial
                   color="#5be7ff"
