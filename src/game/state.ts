@@ -892,11 +892,16 @@ export function useGameState() {
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
-              if (targetStar) newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: ${targetStar.name}. Set course.`];
+              if (targetStar) {
+                newLog = [...newLog.slice(-20),
+                  `▶ SIGNAL TRIANGULATED: ${targetStar.name}.`,
+                  `▷ Next: hail 3 factions for echoes, then mine 3 Precursor Shards (xenocryst/darkmatter). See Quest Log [J].`,
+                ];
+              }
             }
             if (nearestId === newObjective.targetStarId && newObjective.revealed) {
-              newObjective = { ...newObjective, completed: true };
-              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE FOUND. Mission complete.`];
+              // Actual completion is triggered on docking (may launch boss).
+              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE REACHED. Dock to confront it.`];
             }
           }
         }
