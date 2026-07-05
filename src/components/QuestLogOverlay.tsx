@@ -40,6 +40,15 @@ export default function QuestLogOverlay() {
     return null;
   };
 
+  const stageStatus = (id: QuestStageId): 'done' | 'active' | 'locked' => {
+    if (q.stage === 'done') return id === 'done' ? 'active' : 'done';
+    const idx = STAGE_ORDER.indexOf(id);
+    const activeIdx = STAGE_ORDER.indexOf(activeStage);
+    if (idx < activeIdx) return 'done';
+    if (idx === activeIdx) return 'active';
+    return 'locked';
+  };
+
   // Render only the meaningful stages (skip 'done' tile unless arc complete)
   const visibleStages = STAGE_ORDER.filter(s => s !== 'done' || q.stage === 'done');
 
@@ -92,8 +101,7 @@ export default function QuestLogOverlay() {
                 </p>
                 {isActive && (
                   <p className="mt-1.5 font-mono text-[9px] text-primary/80">
-                    » {info.hint}
-                    {id === 'confront' && targetStar && ` Target: ${targetStar.name}.`}
+                    » {dynamicHint(id) ?? info.hint}
                   </p>
                 )}
               </div>
