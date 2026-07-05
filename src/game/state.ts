@@ -14,7 +14,7 @@ import { ConversationState, getConversationTree, startConversationState } from '
 import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
 import { SeededRandom } from '../engine/random';
 
-export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over';
+export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over' | 'epilogue';
 
 export interface PlayerShip {
   fuel: number;
@@ -213,19 +213,24 @@ export function useGameState() {
       ? { starId, tick: prev.tick, items: deliveryItems, totalCredits: deliveredCredits }
       : null;
 
-    // Quest hook: docking at the signal source after gathering echoes + shards
-    // completes the main arc.
+    // Quest hook: docking at the signal source.
+    // If prereqs met -> transition to a boss melee (The Warden of the Signal).
+    // If not, log exactly what's missing so the player always knows the next step.
     let quest = prev.quest;
     const confrontLog: string[] = [];
-    if (
-      starId === prev.objective.targetStarId &&
-      prev.objective.revealed &&
-      quest.echoFactionIds.length >= quest.echoesRequired &&
-      quest.shards >= quest.shardsRequired &&
-      quest.stage !== 'done'
-    ) {
-      quest = { ...quest, stage: 'done' };
-      confrontLog.push('◆◆ The shards sing in unison with the source. The arc resonates and falls still. ◆◆');
+    let bossHandoff: { enemyName: string } | null = null;
+    if (starId === prev.objective.targetStarId && prev.objective.revealed && quest.stage !== 'done') {
+      const echoesShort = Math.max(0, quest.echoesRequired - quest.echoFactionIds.length);
+      const shardsShort = Math.max(0, quest.shardsRequired - quest.shards);
+      if (echoesShort === 0 && shardsShort === 0) {
+        bossHandoff = { enemyName: 'Warden of the Signal' };
+        confrontLog.push('▶▶ The shards vibrate in your hold. Something ancient stirs at the source.');
+      } else {
+        const missing: string[] = [];
+        if (echoesShort > 0) missing.push(`${echoesShort} more echo${echoesShort > 1 ? 'es' : ''}`);
+        if (shardsShort > 0) missing.push(`${shardsShort} more shard${shardsShort > 1 ? 's' : ''}`);
+        confrontLog.push(`◇ The source hums, but rebuffs you. Still needed: ${missing.join(' and ')}.`);
+      }
     } else {
       // Re-derive stage so the displayed objective stays current.
       const derived = deriveStage(quest, {
@@ -233,6 +238,26 @@ export function useGameState() {
         signalConfronted: quest.stage === 'done',
       });
       if (derived !== quest.stage) quest = { ...quest, stage: derived };
+    }
+
+    if (bossHandoff) {
+      // Skip docking; go straight to the finale melee.
+      const modEffects = getModuleEffect(prev.player.modules);
+      const effectiveMaxHull = prev.player.maxHull + (modEffects.hullBonus ?? 0);
+      const melee = createMeleeState(prev.player.hull, effectiveMaxHull, null, bossHandoff.enemyName, { boss: true });
+      return {
+        ...prev,
+        phase: 'melee' as GamePhase,
+        ship: prev.ship.dockedAtStarId ? undock(prev.ship) : prev.ship,
+        melee,
+        factions,
+        jobs,
+        jobBoardsBuilt: boards,
+        recentDeliveries: null,
+        quest,
+        player: { ...prev.player, credits, activeJobIds },
+        log: [...prev.log.slice(-20), ...confrontLog, `⚔ FINALE: ${bossHandoff.enemyName} engages.`],
+      };
     }
 
     return {
@@ -446,6 +471,10 @@ export function useGameState() {
       if (rollShard(quest, deposit.type, rng)) {
         quest = recordShard(quest, 1);
         shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+        if (quest.shards === quest.shardsRequired) {
+          const target = prev.stars.find(s => s.id === prev.objective.targetStarId);
+          shardLog += ` ▶ All shards recovered. Travel to ${target?.name ?? 'the signal source'} and dock to confront it.`;
+        }
       }
 
       if (newHull <= 0) {
@@ -653,6 +682,10 @@ export function useGameState() {
         quest = recordEcho(quest, convo.factionId);
         if (quest.echoFactionIds.length > before) {
           questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
+          if (quest.echoFactionIds.length === quest.echoesRequired) {
+            questLog.push('▶ All echoes gathered. The chord in your head is nearly whole.');
+            questLog.push('▷ Next: recover Precursor Shards by mining xenocryst or darkmatter deposits.');
+          }
         }
       }
 
@@ -737,6 +770,7 @@ export function useGameState() {
     setState(prev => {
       if (!prev.melee) return { ...prev, phase: 'galaxy' as GamePhase };
       const factionId = prev.melee.factionId;
+      const wasBoss = prev.melee.bossFinale;
       const finalHull = Math.max(0, Math.round(prev.melee.player.hull));
 
       if (result === 'defeat' || finalHull <= 0) {
@@ -745,7 +779,24 @@ export function useGameState() {
           phase: 'game_over' as GamePhase,
           melee: null,
           player: { ...prev.player, hull: 0 },
-          log: [...prev.log.slice(-20), '💀 Hull breach in combat. All hands lost.'],
+          log: [...prev.log.slice(-20), wasBoss
+            ? '💀 The Warden overwhelms you. The signal continues without answer.'
+            : '💀 Hull breach in combat. All hands lost.'],
+        };
+      }
+
+      // Boss victory -> epilogue phase, mark quest done.
+      if (wasBoss && result === 'victory') {
+        const quest = { ...prev.quest, stage: 'done' as const };
+        const objective = { ...prev.objective, completed: true };
+        return {
+          ...prev,
+          phase: 'epilogue' as GamePhase,
+          melee: null,
+          player: { ...prev.player, hull: finalHull },
+          quest,
+          objective,
+          log: [...prev.log.slice(-20), '◆◆ The Warden falls. The signal resolves into silence. ◆◆'],
         };
       }
 
@@ -849,11 +900,16 @@ export function useGameState() {
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
-              if (targetStar) newLog = [...newLog.slice(-20), `▶ SIGNAL TRIANGULATED: ${targetStar.name}. Set course.`];
+              if (targetStar) {
+                newLog = [...newLog.slice(-20),
+                  `▶ SIGNAL TRIANGULATED: ${targetStar.name}.`,
+                  `▷ Next: hail 3 factions for echoes, then mine 3 Precursor Shards (xenocryst/darkmatter). See Quest Log [J].`,
+                ];
+              }
             }
             if (nearestId === newObjective.targetStarId && newObjective.revealed) {
-              newObjective = { ...newObjective, completed: true };
-              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE FOUND. Mission complete.`];
+              // Actual completion is triggered on docking (may launch boss).
+              newLog = [...newLog.slice(-20), `◆ SIGNAL SOURCE REACHED. Dock to confront it.`];
             }
           }
         }

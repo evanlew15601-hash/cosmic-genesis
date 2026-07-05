@@ -43,6 +43,7 @@ export interface MeleeState {
   enemyName: string;
   locking: boolean; // player currently holding lock
   lockValid: boolean; // enemy in lock cone this tick
+  bossFinale: boolean; // true when this is the main-arc confrontation
 }
 
 const ARENA_W = 800;
@@ -78,37 +79,34 @@ const MISSILE_DAMAGE = 36;
 
 const DRAG = 0.975;
 
-export function createMeleeState(playerHull: number, playerMaxHull: number, factionId: string | null, enemyName = 'Skirmisher'): MeleeState {
+export function createMeleeState(
+  playerHull: number,
+  playerMaxHull: number,
+  factionId: string | null,
+  enemyName = 'Skirmisher',
+  opts: { boss?: boolean } = {},
+): MeleeState {
+  const boss = !!opts.boss;
+  const enemyHull = boss ? 180 : 60;
+  const enemyShield = boss ? 70 : 25;
   return {
     player: {
       x: ARENA_W * 0.25,
       y: ARENA_H * 0.5,
-      vx: 0,
-      vy: 0,
-      heading: 0,
-      hull: playerHull,
-      maxHull: playerMaxHull,
-      shield: 40,
-      maxShield: 40,
-      cooldown: 0,
-      thrustVisual: 0,
-      missileCooldown: 0,
-      lockProgress: 0,
+      vx: 0, vy: 0, heading: 0,
+      hull: playerHull, maxHull: playerMaxHull,
+      shield: 40, maxShield: 40,
+      cooldown: 0, thrustVisual: 0,
+      missileCooldown: 0, lockProgress: 0,
     },
     enemy: {
       x: ARENA_W * 0.78,
       y: ARENA_H * 0.5,
-      vx: 0,
-      vy: 0,
-      heading: Math.PI,
-      hull: 60,
-      maxHull: 60,
-      shield: 25,
-      maxShield: 25,
-      cooldown: 0,
-      thrustVisual: 0,
-      missileCooldown: 0,
-      lockProgress: 0,
+      vx: 0, vy: 0, heading: Math.PI,
+      hull: enemyHull, maxHull: enemyHull,
+      shield: enemyShield, maxShield: enemyShield,
+      cooldown: 0, thrustVisual: 0,
+      missileCooldown: 0, lockProgress: 0,
     },
     projectiles: [],
     arenaW: ARENA_W,
@@ -119,6 +117,7 @@ export function createMeleeState(playerHull: number, playerMaxHull: number, fact
     enemyName,
     locking: false,
     lockValid: false,
+    bossFinale: boss,
   };
 }
 

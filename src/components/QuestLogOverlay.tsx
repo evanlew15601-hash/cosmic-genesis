@@ -19,6 +19,27 @@ export default function QuestLogOverlay() {
   });
   const targetStar = state.stars.find(s => s.id === state.objective.targetStarId);
 
+  // Concrete next-step hints per stage.
+  const pendingEchoFactions = state.factions
+    .filter(f => !q.echoFactionIds.includes(f.id))
+    .map(f => f.name);
+  const starsLeft = Math.max(0, state.objective.starsNeeded - state.player.starsExplored);
+
+  const dynamicHint = (id: QuestStageId): string | null => {
+    if (id === 'signal') return starsLeft > 0 ? `${starsLeft} more star${starsLeft === 1 ? '' : 's'} to triangulate the source.` : null;
+    if (id === 'echoes') {
+      if (pendingEchoFactions.length === 0) return null;
+      const list = pendingEchoFactions.slice(0, 3).join(', ');
+      return `Hail & ask about lore at: ${list}.`;
+    }
+    if (id === 'shards') {
+      const need = q.shardsRequired - q.shards;
+      return need > 0 ? `${need} shard${need === 1 ? '' : 's'} left. Scan planets and mine xenocryst / darkmatter deposits.` : null;
+    }
+    if (id === 'confront' && targetStar) return `Set course for ${targetStar.name} and dock. Prepare for combat — the source will not yield quietly.`;
+    return null;
+  };
+
   const stageStatus = (id: QuestStageId): 'done' | 'active' | 'locked' => {
     if (q.stage === 'done') return id === 'done' ? 'active' : 'done';
     const idx = STAGE_ORDER.indexOf(id);
@@ -80,8 +101,7 @@ export default function QuestLogOverlay() {
                 </p>
                 {isActive && (
                   <p className="mt-1.5 font-mono text-[9px] text-primary/80">
-                    » {info.hint}
-                    {id === 'confront' && targetStar && ` Target: ${targetStar.name}.`}
+                    » {dynamicHint(id) ?? info.hint}
                   </p>
                 )}
               </div>
