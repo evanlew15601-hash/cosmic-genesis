@@ -471,6 +471,10 @@ export function useGameState() {
       if (rollShard(quest, deposit.type, rng)) {
         quest = recordShard(quest, 1);
         shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+        if (quest.shards === quest.shardsRequired) {
+          const target = prev.stars.find(s => s.id === prev.objective.targetStarId);
+          shardLog += ` ▶ All shards recovered. Travel to ${target?.name ?? 'the signal source'} and dock to confront it.`;
+        }
       }
 
       if (newHull <= 0) {
@@ -678,6 +682,10 @@ export function useGameState() {
         quest = recordEcho(quest, convo.factionId);
         if (quest.echoFactionIds.length > before) {
           questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
+          if (quest.echoFactionIds.length === quest.echoesRequired) {
+            questLog.push('▶ All echoes gathered. The chord in your head is nearly whole.');
+            questLog.push('▷ Next: recover Precursor Shards by mining xenocryst or darkmatter deposits.');
+          }
         }
       }
 
