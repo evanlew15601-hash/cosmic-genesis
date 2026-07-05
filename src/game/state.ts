@@ -762,6 +762,7 @@ export function useGameState() {
     setState(prev => {
       if (!prev.melee) return { ...prev, phase: 'galaxy' as GamePhase };
       const factionId = prev.melee.factionId;
+      const wasBoss = prev.melee.bossFinale;
       const finalHull = Math.max(0, Math.round(prev.melee.player.hull));
 
       if (result === 'defeat' || finalHull <= 0) {
@@ -770,7 +771,24 @@ export function useGameState() {
           phase: 'game_over' as GamePhase,
           melee: null,
           player: { ...prev.player, hull: 0 },
-          log: [...prev.log.slice(-20), '💀 Hull breach in combat. All hands lost.'],
+          log: [...prev.log.slice(-20), wasBoss
+            ? '💀 The Warden overwhelms you. The signal continues without answer.'
+            : '💀 Hull breach in combat. All hands lost.'],
+        };
+      }
+
+      // Boss victory -> epilogue phase, mark quest done.
+      if (wasBoss && result === 'victory') {
+        const quest = { ...prev.quest, stage: 'done' as const };
+        const objective = { ...prev.objective, completed: true };
+        return {
+          ...prev,
+          phase: 'epilogue' as GamePhase,
+          melee: null,
+          player: { ...prev.player, hull: finalHull },
+          quest,
+          objective,
+          log: [...prev.log.slice(-20), '◆◆ The Warden falls. The signal resolves into silence. ◆◆'],
         };
       }
 
