@@ -756,6 +756,10 @@ export function useGameState() {
     setState(prev => ({ ...prev, showQuestLog: !prev.showQuestLog }));
   }, []);
 
+  const toggleCodex = useCallback(() => {
+    setState(prev => ({ ...prev, showCodex: !prev.showCodex }));
+  }, []);
+
   const newGame = useCallback((seed?: number) => {
     const s = seed ?? Math.floor(Math.random() * 999999);
     rngRef.current = new SeededRandom(s + 7777);
@@ -1047,7 +1051,9 @@ export function useGameState() {
     startMelee, endMelee,
     startConversation, chooseConversation, endConversation,
     toggleQuestLog,
+    toggleCodex,
     newGame,
   };
 }
+
 
