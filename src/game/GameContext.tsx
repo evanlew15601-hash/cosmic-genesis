@@ -35,6 +35,7 @@ interface GameActions {
   chooseConversation: (index: number) => void;
   endConversation: () => void;
   toggleQuestLog: () => void;
+  toggleCodex: () => void;
   newGame: (seed?: number) => void;
 }
 
@@ -57,6 +58,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     startMelee, endMelee,
     startConversation, chooseConversation, endConversation,
     toggleQuestLog,
+    toggleCodex,
     newGame,
   } = useGameState();
 
@@ -74,6 +76,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         startMelee, endMelee,
         startConversation, chooseConversation, endConversation,
         toggleQuestLog,
+        toggleCodex,
         newGame,
       },
     }}>
