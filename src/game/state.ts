@@ -834,6 +834,7 @@ export function useGameState() {
           player: { ...prev.player, hull: finalHull },
           quest,
           objective,
+          codexUnlocked: unlockCodex(prev.codexUnlocked, 'arc_epilogue', 'arc_warden', 'arc_signal_source'),
           log: [...prev.log.slice(-20), '◆◆ The Warden falls. The signal resolves into silence. ◆◆'],
         };
       }
@@ -877,12 +878,13 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'b') sendDistressBeacon();
       if (e.key.toLowerCase() === 'f') scavengeDebris();
       if (e.key.toLowerCase() === 'j') toggleQuestLog();
+      if (e.key.toLowerCase() === 'k') toggleCodex();
     };
     const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
-  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog, toggleCodex]);
 
   // Game loop
   useEffect(() => {
