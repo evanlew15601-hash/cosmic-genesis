@@ -99,6 +99,12 @@ export default function GameHUD() {
             {state.quest.shards}/{state.quest.shardsRequired}S
           </p>
         </button>
+        <button onClick={actions.toggleCodex}
+          className="hud-panel rounded-sm px-2 py-1 pointer-events-auto text-left hover:bg-accent/10 transition-colors"
+          title="Open codex [K]">
+          <p className="font-mono text-[8px] text-muted-foreground/60">CODEX [K]</p>
+          <p className="font-mono text-[9px] text-accent">◉ {state.codexUnlocked.size}</p>
+        </button>
       </div>
 
       {/* Active manifests */}
