@@ -272,10 +272,14 @@ export function useGameState() {
         jobBoardsBuilt: boards,
         recentDeliveries: null,
         quest,
+        codexUnlocked: unlockCodex(prev.codexUnlocked, 'arc_warden', 'arc_signal_source'),
         player: { ...prev.player, credits, activeJobIds },
         log: [...prev.log.slice(-20), ...confrontLog, `⚔ FINALE: ${bossHandoff.enemyName} engages.`],
       };
     }
+
+    // Unlock the faction codex entry when the player first docks with a faction star.
+    const dockedFactionCodex = star.factionId ? codexIdForFactionId(star.factionId) : null;
 
     return {
       ...prev,
@@ -287,6 +291,7 @@ export function useGameState() {
       jobBoardsBuilt: boards,
       recentDeliveries,
       quest,
+      codexUnlocked: unlockCodex(prev.codexUnlocked, dockedFactionCodex),
       log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs, ...confrontLog],
     };
   }, []);
