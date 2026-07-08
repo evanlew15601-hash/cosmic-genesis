@@ -12,7 +12,19 @@ import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from '
 import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { ConversationState, getConversationTree, startConversationState } from './conversation';
 import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
+import { getInitialUnlockedCodexIds, codexIdForFactionId } from './codex';
 import { SeededRandom } from '../engine/random';
+
+// Return a new Set with the given ids added. Used inline in reducers so the
+// codex expands as the player discovers the setting.
+function unlockCodex(prev: ReadonlySet<string>, ...ids: (string | null | undefined)[]): Set<string> {
+  const next = new Set(prev);
+  let changed = false;
+  for (const id of ids) {
+    if (id && !next.has(id)) { next.add(id); changed = true; }
+  }
+  return changed ? next : prev as Set<string>;
+}
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over' | 'epilogue';
 
@@ -70,6 +82,8 @@ export interface GameState {
   conversation: ConversationState | null;
   quest: QuestState;
   showQuestLog: boolean;
+  codexUnlocked: Set<string>;
+  showCodex: boolean;
 }
 
 const DEFAULT_SEED = 42;
@@ -112,8 +126,9 @@ function createInitialState(seed: number): GameState {
     tick: 0,
     lastEncounterTick: -999,
     log: [
-      'A faint signal echoes across hyperspace. Origin: unknown.',
-      'Explore star systems to triangulate the source.',
+      'A faint tone bleeds through the hyperspace carrier. It has been there',
+      'as long as anyone remembers — but tonight it seems to answer you back.',
+      'Codex opened. Press [K] to review. Press [J] for the quest log.',
     ],
     keysDown: new Set(),
     distressBeaconCooldown: false,
@@ -128,6 +143,8 @@ function createInitialState(seed: number): GameState {
     conversation: null,
     quest: createInitialQuestState(),
     showQuestLog: false,
+    codexUnlocked: new Set(getInitialUnlockedCodexIds()),
+    showCodex: false,
   };
 }
 
