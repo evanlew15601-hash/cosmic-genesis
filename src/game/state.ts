@@ -12,7 +12,19 @@ import { Job, generateJobsForStation, getManifestUsed, getJobsToDeliver } from '
 import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from './melee';
 import { ConversationState, getConversationTree, startConversationState } from './conversation';
 import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
+import { getInitialUnlockedCodexIds, codexIdForFactionId } from './codex';
 import { SeededRandom } from '../engine/random';
+
+// Return a new Set with the given ids added. Used inline in reducers so the
+// codex expands as the player discovers the setting.
+function unlockCodex(prev: ReadonlySet<string>, ...ids: (string | null | undefined)[]): Set<string> {
+  const next = new Set(prev);
+  let changed = false;
+  for (const id of ids) {
+    if (id && !next.has(id)) { next.add(id); changed = true; }
+  }
+  return changed ? next : prev as Set<string>;
+}
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over' | 'epilogue';
 
@@ -70,6 +82,8 @@ export interface GameState {
   conversation: ConversationState | null;
   quest: QuestState;
   showQuestLog: boolean;
+  codexUnlocked: Set<string>;
+  showCodex: boolean;
 }
 
 const DEFAULT_SEED = 42;
@@ -112,8 +126,9 @@ function createInitialState(seed: number): GameState {
     tick: 0,
     lastEncounterTick: -999,
     log: [
-      'A faint signal echoes across hyperspace. Origin: unknown.',
-      'Explore star systems to triangulate the source.',
+      'A faint tone bleeds through the hyperspace carrier. It has been there',
+      'as long as anyone remembers — but tonight it seems to answer you back.',
+      'Codex opened. Press [K] to review. Press [J] for the quest log.',
     ],
     keysDown: new Set(),
     distressBeaconCooldown: false,
@@ -128,6 +143,8 @@ function createInitialState(seed: number): GameState {
     conversation: null,
     quest: createInitialQuestState(),
     showQuestLog: false,
+    codexUnlocked: new Set(getInitialUnlockedCodexIds()),
+    showCodex: false,
   };
 }
 
@@ -255,10 +272,14 @@ export function useGameState() {
         jobBoardsBuilt: boards,
         recentDeliveries: null,
         quest,
+        codexUnlocked: unlockCodex(prev.codexUnlocked, 'arc_warden', 'arc_signal_source'),
         player: { ...prev.player, credits, activeJobIds },
         log: [...prev.log.slice(-20), ...confrontLog, `⚔ FINALE: ${bossHandoff.enemyName} engages.`],
       };
     }
+
+    // Unlock the faction codex entry when the player first docks with a faction star.
+    const dockedFactionCodex = star.factionId ? codexIdForFactionId(star.factionId) : null;
 
     return {
       ...prev,
@@ -270,6 +291,7 @@ export function useGameState() {
       jobBoardsBuilt: boards,
       recentDeliveries,
       quest,
+      codexUnlocked: unlockCodex(prev.codexUnlocked, dockedFactionCodex),
       log: [...prev.log.slice(-20), `Docked at ${star.name}.${healLog}`, ...deliveryLogs, ...confrontLog],
     };
   }, []);
@@ -468,9 +490,11 @@ export function useGameState() {
       // Quest hook: rare deposits can yield Precursor Shards for the main arc.
       let quest = prev.quest;
       let shardLog = '';
+      let codexUnlocked = prev.codexUnlocked;
       if (rollShard(quest, deposit.type, rng)) {
         quest = recordShard(quest, 1);
         shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+        codexUnlocked = unlockCodex(codexUnlocked, 'precursor_shards', 'long_hush', 'forebears');
         if (quest.shards === quest.shardsRequired) {
           const target = prev.stars.find(s => s.id === prev.objective.targetStarId);
           shardLog += ` ▶ All shards recovered. Travel to ${target?.name ?? 'the signal source'} and dock to confront it.`;
@@ -484,6 +508,7 @@ export function useGameState() {
           planetData: { ...prev.planetData, [starId]: updatedPlanets },
           player: { ...prev.player, cargo: newCargo, hull: 0 },
           quest,
+          codexUnlocked,
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -494,6 +519,7 @@ export function useGameState() {
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
         player: { ...prev.player, cargo: newCargo, hull: newHull },
         quest,
+        codexUnlocked,
         log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}${shardLog}`],
       };
     });
@@ -677,9 +703,14 @@ export function useGameState() {
       // main arc's stage II. Each faction only counts once.
       let quest = prev.quest;
       let questLog: string[] = [];
+      let codexUnlocked = prev.codexUnlocked;
+      // Any conversation reveals that faction's codex entry.
+      codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(convo.factionId));
       if (eff.setFlag === 'shared_lore') {
         const before = quest.echoFactionIds.length;
         quest = recordEcho(quest, convo.factionId);
+        // Sharing lore unlocks the deeper Forebears entries.
+        codexUnlocked = unlockCodex(codexUnlocked, 'forebears', 'long_hush', 'silent_chords');
         if (quest.echoFactionIds.length > before) {
           questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
           if (quest.echoFactionIds.length === quest.echoesRequired) {
@@ -704,6 +735,7 @@ export function useGameState() {
           factions: newFactions,
           player: { ...prev.player, credits },
           quest,
+          codexUnlocked,
           log: [...prev.log.slice(-20), ...questLog, `⚔ ${faction.name} turns hostile — combat engaged.`],
         };
       }
@@ -715,6 +747,7 @@ export function useGameState() {
           factions: newFactions,
           player: { ...prev.player, credits },
           quest,
+          codexUnlocked,
           log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
         };
       }
@@ -726,6 +759,7 @@ export function useGameState() {
         factions: newFactions,
         player: { ...prev.player, credits },
         quest,
+        codexUnlocked,
         log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
       };
     });
@@ -737,6 +771,10 @@ export function useGameState() {
 
   const toggleQuestLog = useCallback(() => {
     setState(prev => ({ ...prev, showQuestLog: !prev.showQuestLog }));
+  }, []);
+
+  const toggleCodex = useCallback(() => {
+    setState(prev => ({ ...prev, showCodex: !prev.showCodex }));
   }, []);
 
   const newGame = useCallback((seed?: number) => {
@@ -796,6 +834,7 @@ export function useGameState() {
           player: { ...prev.player, hull: finalHull },
           quest,
           objective,
+          codexUnlocked: unlockCodex(prev.codexUnlocked, 'arc_epilogue', 'arc_warden', 'arc_signal_source'),
           log: [...prev.log.slice(-20), '◆◆ The Warden falls. The signal resolves into silence. ◆◆'],
         };
       }
@@ -839,12 +878,13 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'b') sendDistressBeacon();
       if (e.key.toLowerCase() === 'f') scavengeDebris();
       if (e.key.toLowerCase() === 'j') toggleQuestLog();
+      if (e.key.toLowerCase() === 'k') toggleCodex();
     };
     const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
-  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog, toggleCodex]);
 
   // Game loop
   useEffect(() => {
@@ -882,6 +922,7 @@ export function useGameState() {
         let lastEncounterTick = prev.lastEncounterTick;
         let beaconCooldown = prev.distressBeaconCooldown;
         let beaconTickSent = prev.beaconTickSent;
+        let codexUnlocked = prev.codexUnlocked;
 
         let nearestId: string | null = null;
         let nearestDist = Infinity;
@@ -896,10 +937,13 @@ export function useGameState() {
             newStars = prev.stars.map(s => s.id === nearestId ? { ...s, explored: true } : s);
             starsExplored++;
             const faction = ns.factionId ? prev.factions.find(f => f.id === ns.factionId) : null;
+            // Discovering a faction star unlocks its codex entry immediately.
+            if (faction) codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(faction.id));
             newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}.${faction ? ' ' + faction.name + '.' : ''} [${starsExplored}/${newObjective.starsNeeded}]`];
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
+              codexUnlocked = unlockCodex(codexUnlocked, 'arc_signal_source', 'null_reefs');
               if (targetStar) {
                 newLog = [...newLog.slice(-20),
                   `▶ SIGNAL TRIANGULATED: ${targetStar.name}.`,
@@ -971,6 +1015,7 @@ export function useGameState() {
           distressBeaconCooldown: beaconCooldown,
           beaconTickSent,
           nearbyDebris,
+          codexUnlocked,
         };
       });
 
@@ -1030,7 +1075,9 @@ export function useGameState() {
     startMelee, endMelee,
     startConversation, chooseConversation, endConversation,
     toggleQuestLog,
+    toggleCodex,
     newGame,
   };
 }
+
 

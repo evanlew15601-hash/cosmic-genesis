@@ -1,0 +1,221 @@
+// Codex — the setting bible for the game.
+//
+// Everything below is original writing legally distinct from Star Control /
+// Ur-Quan Masters. Names, factions, phenomena, and the Precursor analog
+// ("The Forebears") do not derive from that IP.
+//
+// Entries are unlocked by play — first sighting of a faction, first shard
+// recovered, signal triangulated, boss encountered, arc completed. The codex
+// serves as the "why" behind the quest so the arc reads as part of a living
+// universe instead of an abstract fetch quest.
+
+export type CodexCategory = 'universe' | 'factions' | 'forebears' | 'phenomena' | 'arc';
+
+export interface CodexEntry {
+  id: string;
+  category: CodexCategory;
+  title: string;
+  subtitle?: string;
+  body: string[];
+  // Entries unlocked at game start regardless of play.
+  initial?: boolean;
+}
+
+export const CODEX_ENTRIES: CodexEntry[] = [
+  // ---------- UNIVERSE ----------
+  {
+    id: 'coilspur_reach',
+    category: 'universe',
+    title: 'The Coilspur Reach',
+    subtitle: 'Setting',
+    initial: true,
+    body: [
+      'You fly the Coilspur Reach — a slow, sparsely-lit spur of an older galactic arm. The stars here are further apart than the maps of ancestral Earth would suggest is comfortable. Between them: hyperspace tides, silent chords, and the constant background hush that gives the region its name.',
+      'The Reach is not empty. It was inhabited long before the current tenants arrived. What is left of the previous owners is scattered across the arm in the form of ruined orbital rings, buried shard-deposits, and the low tone that bleeds through hyperspace and will not stop.',
+      'Four factions live here now. None of them agree on what the Reach is for. Most of them are wrong.',
+    ],
+  },
+  {
+    id: 'hyperspace_travel',
+    category: 'universe',
+    title: 'Hyperspace & Fuel',
+    subtitle: 'How ships move',
+    initial: true,
+    body: [
+      'Fusion drives push a ship through folded space by burning heavy isotopes — the substance every station in the Reach calls, generically, "fuel". One unit will move you roughly ten units of galactic scale.',
+      'Range is finite. When the tanks run dry, a ship coasts on inertia until it hits something, is picked up by a passing trader, or joins the debris on the star maps of some later captain.',
+      'The distress beacon is legal in every port. Not every port answers.',
+    ],
+  },
+  {
+    id: 'the_signal',
+    category: 'universe',
+    title: 'The Signal',
+    subtitle: 'Background hum',
+    initial: true,
+    body: [
+      'Every hyperspace-capable species in the Reach hears it. A single held tone, faintly modulated, threading through the folded-space carrier. It has been there for as long as the oldest surviving records mention.',
+      'Most captains learn to ignore it, the way spacers learn to ignore the sound of their own life support. A minority cannot. Something in the tone — the way it phases when they cross certain regions — feels addressed to them personally.',
+      'You are, as it turns out, in that minority.',
+    ],
+  },
+
+  // ---------- FACTIONS ----------
+  {
+    id: 'faction_resonance',
+    category: 'factions',
+    title: 'The Resonance Collective',
+    subtitle: 'Harmony · Patience · Recursion',
+    body: [
+      'A loose confederation of choralist enclaves that treat the background hum as a text to be answered rather than ignored. Their ships sing on approach — literally, transmitted through hull vibration in a register their pilots can feel.',
+      'Diplomacy with the Collective is a matter of pitch. Approach in a register they can harmonize with and they will hear you out; approach dissonantly and they will still hear you out, but from behind a closed docking clamp.',
+      'They believe the Signal is a question. They have not agreed on what it is asking.',
+    ],
+  },
+  {
+    id: 'faction_sovereignty',
+    category: 'factions',
+    title: 'Drift Sovereignty',
+    subtitle: 'Expansion · Dominance · Clarity',
+    body: [
+      'The Sovereignty is what happens when a shipping consortium wins three tariff wars in a row and forgets it was ever a shipping consortium. Their fleets are the largest in the Reach and their contracts the most enforceable.',
+      'They think the Signal is a resource. They also think the Reach is a resource, the ruins are a resource, and — polite fiction aside — you are a resource. Prove yourself commercially useful and they will treat you accordingly.',
+      'They dislike being surprised. Announce yourself before entering their space.',
+    ],
+  },
+  {
+    id: 'faction_accord',
+    category: 'factions',
+    title: 'The Pale Accord',
+    subtitle: 'Balance · Memory · Stillness',
+    body: [
+      'The Accord is old. Older than the current shape of the Sovereignty, older than the Collective\'s founding hymn, older than the working assumption that hyperspace is safe. They keep the Reach\'s most complete archive of the Forebears and share it with almost no one.',
+      'Their stations are quiet in a specific, cultivated way — the acoustics designed so that even the ventilation reads as intentional. Nothing in an Accord port happens without a reason someone can name.',
+      'They believe the Signal is a warning. They will not say against what.',
+    ],
+  },
+  {
+    id: 'faction_cinderveil',
+    category: 'factions',
+    title: 'Cinderveil Dominion',
+    subtitle: 'Transformation · Hunger · Renewal',
+    body: [
+      'The Cinderveil hold the stellar nurseries and mine the youngest, hottest deposits in the Reach. Their culture treats destruction as a species of authorship: nothing here was, until something else was burned to make room for it.',
+      'Their captains fly refitted refinery hulks with visibly-radiating heat sinks. They will trade with you readily. They will also, without warning, decide that today is the day your cargo becomes their raw material.',
+      'They believe the Signal is a furnace. They intend to feed it.',
+    ],
+  },
+
+  // ---------- FOREBEARS ----------
+  {
+    id: 'forebears',
+    category: 'forebears',
+    title: 'The Forebears',
+    subtitle: 'The previous tenants',
+    body: [
+      'The Coilspur Reach was, some tens of thousands of years ago, held by a single civilization whom the surviving Accord archives call the Forebears. They left no images of themselves. They left buildings.',
+      'What can be inferred from the ruins is limited but consistent: they were unified enough to standardize orbital geometry across dozens of systems, patient enough to build structures whose function only becomes visible on centennial timescales, and, at some point, gone.',
+      'They did not, as far as anyone can tell, migrate. They also did not die in any way that leaves bones.',
+    ],
+  },
+  {
+    id: 'precursor_shards',
+    category: 'forebears',
+    title: 'Precursor Shards',
+    subtitle: 'Recovered fragments',
+    body: [
+      'Shards surface, occasionally, in the deepest strata of xenocryst and darkmatter deposits. Physically they are unremarkable — a palm-sized wafer of something that is not exactly crystal and not exactly metal.',
+      'Behaviorally they are less unremarkable. Held near a hyperspace drive, a shard hums in sympathy with the background Signal. Held near another shard, the hum sharpens. Held near a third, the pitch resolves into something you can almost name.',
+      'The Accord will pay for one. They will pay considerably more not to know where you found it.',
+    ],
+  },
+  {
+    id: 'long_hush',
+    category: 'forebears',
+    title: 'The Long Hush',
+    subtitle: 'What happened to them',
+    body: [
+      'The Accord\'s best reconstruction — pieced from ruin geometry, shard resonance patterns, and one damaged monument on a Cinderveil-held rim world — is this: the Forebears attempted to encode themselves into the resonance of hyperspace itself. To become the carrier tone rather than beings who rode it.',
+      'The attempt is generally believed to have worked. This is not, on balance, a comforting conclusion. Something is on the other end of that tone, and it has been there, listening, for a very long time.',
+    ],
+  },
+
+  // ---------- PHENOMENA ----------
+  {
+    id: 'null_reefs',
+    category: 'phenomena',
+    title: 'Null Reefs',
+    subtitle: 'Regions of dead hyperspace',
+    body: [
+      'Volumes of space where the hyperspace carrier will not hold — drives fail, coasting ships stall, and the Signal drops to inaudibility. Reefs cluster around old Forebear installations, as though something there is absorbing the tone.',
+      'Debris fields and derelicts accumulate at reef edges the way flotsam gathers at a shoreline. Cautious captains salvage there. Impatient captains join the inventory.',
+    ],
+  },
+  {
+    id: 'silent_chords',
+    category: 'phenomena',
+    title: 'Silent Chords',
+    subtitle: 'Standing hyperspace harmonics',
+    body: [
+      'Occasional stable interference patterns in the hyperspace carrier — you fly through one and, for a few seconds, the Signal thickens from a single held note into something with structure. The Collective build shrines around the persistent ones.',
+      'The chord passes. The memory of it, most captains report, does not.',
+    ],
+  },
+
+  // ---------- MAIN ARC ----------
+  {
+    id: 'arc_signal_source',
+    category: 'arc',
+    title: 'The Source',
+    subtitle: 'Triangulated location',
+    body: [
+      'Enough exploration of the Reach and the Signal\'s directional bias resolves. It is not diffuse. It is not everywhere. It has a location — a single star, deep enough into unclaimed space that no faction has bothered to formally deny holding it.',
+      'The star is otherwise unremarkable. What surrounds it, in orbit, is not.',
+    ],
+  },
+  {
+    id: 'arc_warden',
+    category: 'arc',
+    title: 'The Warden',
+    subtitle: 'The gate at the source',
+    body: [
+      'The construct in orbit around the source star does not identify itself, does not respond to hails, and does not permit approach by any vessel not carrying resonant material. This is why the shards matter.',
+      'It has been described, by the two Accord captains who lived to describe it, as "patient, and armed, and not currently interested in explaining itself." It is generally assumed to be a caretaker — set to guard whatever is at the source until the Reach was, by some metric, ready.',
+      'The metric is unclear. So is who set it.',
+    ],
+  },
+  {
+    id: 'arc_epilogue',
+    category: 'arc',
+    title: 'The Answer',
+    subtitle: 'After the Warden',
+    body: [
+      'Whatever the Signal was — question, warning, invitation, or simply the sound the Forebears made when they left — you have heard it out. The tone that has been the background of every hyperspace voyage in living memory has stopped.',
+      'The Reach is quieter than it has ever been in recorded history. This is, on balance, unsettling. The factions will spend the next generation arguing about what it means. You do not have to be there for that argument. There are still stars on the map you have not visited.',
+    ],
+  },
+];
+
+export const CODEX_CATEGORY_INFO: Record<CodexCategory, { label: string; order: number }> = {
+  universe:  { label: 'THE REACH',     order: 0 },
+  factions:  { label: 'FACTIONS',      order: 1 },
+  forebears: { label: 'FOREBEARS',     order: 2 },
+  phenomena: { label: 'PHENOMENA',     order: 3 },
+  arc:       { label: 'THE SIGNAL',    order: 4 },
+};
+
+export function getInitialUnlockedCodexIds(): string[] {
+  return CODEX_ENTRIES.filter(e => e.initial).map(e => e.id);
+}
+
+// Faction-id → codex entry ids. faction ids are 'faction-0'..'faction-3' in
+// the order defined by galaxy.ts FACTION_NAMES.
+export function codexIdForFactionId(factionId: string): string | null {
+  switch (factionId) {
+    case 'faction-0': return 'faction_resonance';
+    case 'faction-1': return 'faction_sovereignty';
+    case 'faction-2': return 'faction_accord';
+    case 'faction-3': return 'faction_cinderveil';
+    default: return null;
+  }
+}
