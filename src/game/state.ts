@@ -490,9 +490,11 @@ export function useGameState() {
       // Quest hook: rare deposits can yield Precursor Shards for the main arc.
       let quest = prev.quest;
       let shardLog = '';
+      let codexUnlocked = prev.codexUnlocked;
       if (rollShard(quest, deposit.type, rng)) {
         quest = recordShard(quest, 1);
         shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
+        codexUnlocked = unlockCodex(codexUnlocked, 'precursor_shards', 'long_hush', 'forebears');
         if (quest.shards === quest.shardsRequired) {
           const target = prev.stars.find(s => s.id === prev.objective.targetStarId);
           shardLog += ` ▶ All shards recovered. Travel to ${target?.name ?? 'the signal source'} and dock to confront it.`;
@@ -506,6 +508,7 @@ export function useGameState() {
           planetData: { ...prev.planetData, [starId]: updatedPlanets },
           player: { ...prev.player, cargo: newCargo, hull: 0 },
           quest,
+          codexUnlocked,
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -516,6 +519,7 @@ export function useGameState() {
         planetData: { ...prev.planetData, [starId]: updatedPlanets },
         player: { ...prev.player, cargo: newCargo, hull: newHull },
         quest,
+        codexUnlocked,
         log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}${shardLog}`],
       };
     });
