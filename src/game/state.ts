@@ -703,9 +703,14 @@ export function useGameState() {
       // main arc's stage II. Each faction only counts once.
       let quest = prev.quest;
       let questLog: string[] = [];
+      let codexUnlocked = prev.codexUnlocked;
+      // Any conversation reveals that faction's codex entry.
+      codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(convo.factionId));
       if (eff.setFlag === 'shared_lore') {
         const before = quest.echoFactionIds.length;
         quest = recordEcho(quest, convo.factionId);
+        // Sharing lore unlocks the deeper Forebears entries.
+        codexUnlocked = unlockCodex(codexUnlocked, 'forebears', 'long_hush', 'silent_chords');
         if (quest.echoFactionIds.length > before) {
           questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
           if (quest.echoFactionIds.length === quest.echoesRequired) {
@@ -730,6 +735,7 @@ export function useGameState() {
           factions: newFactions,
           player: { ...prev.player, credits },
           quest,
+          codexUnlocked,
           log: [...prev.log.slice(-20), ...questLog, `⚔ ${faction.name} turns hostile — combat engaged.`],
         };
       }
@@ -741,6 +747,7 @@ export function useGameState() {
           factions: newFactions,
           player: { ...prev.player, credits },
           quest,
+          codexUnlocked,
           log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
         };
       }
@@ -752,6 +759,7 @@ export function useGameState() {
         factions: newFactions,
         player: { ...prev.player, credits },
         quest,
+        codexUnlocked,
         log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
       };
     });
