@@ -922,6 +922,7 @@ export function useGameState() {
         let lastEncounterTick = prev.lastEncounterTick;
         let beaconCooldown = prev.distressBeaconCooldown;
         let beaconTickSent = prev.beaconTickSent;
+        let codexUnlocked = prev.codexUnlocked;
 
         let nearestId: string | null = null;
         let nearestDist = Infinity;
@@ -936,10 +937,13 @@ export function useGameState() {
             newStars = prev.stars.map(s => s.id === nearestId ? { ...s, explored: true } : s);
             starsExplored++;
             const faction = ns.factionId ? prev.factions.find(f => f.id === ns.factionId) : null;
+            // Discovering a faction star unlocks its codex entry immediately.
+            if (faction) codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(faction.id));
             newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}.${faction ? ' ' + faction.name + '.' : ''} [${starsExplored}/${newObjective.starsNeeded}]`];
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
+              codexUnlocked = unlockCodex(codexUnlocked, 'arc_signal_source', 'null_reefs');
               if (targetStar) {
                 newLog = [...newLog.slice(-20),
                   `▶ SIGNAL TRIANGULATED: ${targetStar.name}.`,
@@ -1011,6 +1015,7 @@ export function useGameState() {
           distressBeaconCooldown: beaconCooldown,
           beaconTickSent,
           nearbyDebris,
+          codexUnlocked,
         };
       });
 
