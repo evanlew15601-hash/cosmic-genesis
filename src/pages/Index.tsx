@@ -13,6 +13,7 @@ import MeleeArena from '../components/MeleeArena';
 import ConversationOverlay from '../components/ConversationOverlay';
 import QuestLogOverlay from '../components/QuestLogOverlay';
 import CodexOverlay from '../components/CodexOverlay';
+import TransmissionOverlay from '../components/TransmissionOverlay';
 import GalaxyBackground from '../components/three/GalaxyBackground';
 import EndingOverlay from '../components/EndingOverlay';
 
@@ -54,6 +55,7 @@ function GameView() {
       {state.conversation && <ConversationOverlay />}
       <QuestLogOverlay />
       <CodexOverlay />
+      <TransmissionOverlay />
       {state.phase === 'epilogue' && <EndingOverlay />}
     </div>
   );
