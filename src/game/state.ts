@@ -820,6 +820,15 @@ export function useGameState() {
     });
   }, []);
 
+  // Re-perform an already-seen beat from the transmission archive.
+  const replayBeat = useCallback((id: string) => {
+    setState(prev => (
+      prev.narrativeQueue.includes(id)
+        ? prev
+        : { ...prev, showQuestLog: false, narrativeQueue: [...prev.narrativeQueue, id] }
+    ));
+  }, []);
+
   const toggleCodex = useCallback(() => {
     setState(prev => ({ ...prev, showCodex: !prev.showCodex }));
   }, []);
@@ -1133,6 +1142,7 @@ export function useGameState() {
     toggleQuestLog,
     toggleCodex,
     advanceNarrative,
+    replayBeat,
     newGame,
   };
 }

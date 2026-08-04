@@ -37,6 +37,7 @@ interface GameActions {
   toggleQuestLog: () => void;
   toggleCodex: () => void;
   advanceNarrative: () => void;
+  replayBeat: (id: string) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -61,6 +62,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     toggleQuestLog,
     toggleCodex,
     advanceNarrative,
+    replayBeat,
     newGame,
   } = useGameState();
 
@@ -80,6 +82,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         toggleQuestLog,
         toggleCodex,
         advanceNarrative,
+        replayBeat,
         newGame,
       },
     }}>
