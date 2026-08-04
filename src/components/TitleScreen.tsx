@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useStarfield } from '../hooks/useStarfield';
 import { useGame } from '../game/GameContext';
+import CodexOverlay from './CodexOverlay';
 
 export default function TitleScreen() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -36,12 +37,15 @@ export default function TitleScreen() {
 
         <nav className="flex flex-col items-center gap-3 animate-warp-in" style={{ animationDelay: '0.3s' }}>
           <TitleButton label="NEW VOYAGE" active={hoveredBtn === 'new'} onHover={() => setHoveredBtn('new')} onLeave={() => setHoveredBtn(null)} onClick={handleNewGame} />
-          <TitleButton label="CODEX" active={hoveredBtn === 'codex'} onHover={() => setHoveredBtn('codex')} onLeave={() => setHoveredBtn(null)} onClick={() => {}} disabled />
+          <TitleButton label="CODEX" active={hoveredBtn === 'codex'} onHover={() => setHoveredBtn('codex')} onLeave={() => setHoveredBtn(null)} onClick={actions.toggleCodex} />
         </nav>
 
         <p className="absolute bottom-6 font-mono text-[10px] text-muted-foreground/50 tracking-widest">v0.2.0 — CREW & MODULES UPDATE</p>
       </div>
+
+      <CodexOverlay />
     </div>
+
   );
 }
 

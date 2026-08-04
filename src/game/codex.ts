@@ -66,6 +66,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'factions',
     title: 'The Resonance Collective',
     subtitle: 'Harmony · Patience · Recursion',
+    initial: true,
     body: [
       'A loose confederation of choralist enclaves that treat the background hum as a text to be answered rather than ignored. Their ships sing on approach — literally, transmitted through hull vibration in a register their pilots can feel.',
       'Diplomacy with the Collective is a matter of pitch. Approach in a register they can harmonize with and they will hear you out; approach dissonantly and they will still hear you out, but from behind a closed docking clamp.',
@@ -77,6 +78,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'factions',
     title: 'Drift Sovereignty',
     subtitle: 'Expansion · Dominance · Clarity',
+    initial: true,
     body: [
       'The Sovereignty is what happens when a shipping consortium wins three tariff wars in a row and forgets it was ever a shipping consortium. Their fleets are the largest in the Reach and their contracts the most enforceable.',
       'They think the Signal is a resource. They also think the Reach is a resource, the ruins are a resource, and — polite fiction aside — you are a resource. Prove yourself commercially useful and they will treat you accordingly.',
@@ -88,6 +90,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'factions',
     title: 'The Pale Accord',
     subtitle: 'Balance · Memory · Stillness',
+    initial: true,
     body: [
       'The Accord is old. Older than the current shape of the Sovereignty, older than the Collective\'s founding hymn, older than the working assumption that hyperspace is safe. They keep the Reach\'s most complete archive of the Forebears and share it with almost no one.',
       'Their stations are quiet in a specific, cultivated way — the acoustics designed so that even the ventilation reads as intentional. Nothing in an Accord port happens without a reason someone can name.',
@@ -99,6 +102,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'factions',
     title: 'Cinderveil Dominion',
     subtitle: 'Transformation · Hunger · Renewal',
+    initial: true,
     body: [
       'The Cinderveil hold the stellar nurseries and mine the youngest, hottest deposits in the Reach. Their culture treats destruction as a species of authorship: nothing here was, until something else was burned to make room for it.',
       'Their captains fly refitted refinery hulks with visibly-radiating heat sinks. They will trade with you readily. They will also, without warning, decide that today is the day your cargo becomes their raw material.',
@@ -112,6 +116,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'forebears',
     title: 'The Forebears',
     subtitle: 'The previous tenants',
+    initial: true,
     body: [
       'The Coilspur Reach was, some tens of thousands of years ago, held by a single civilization whom the surviving Accord archives call the Forebears. They left no images of themselves. They left buildings.',
       'What can be inferred from the ruins is limited but consistent: they were unified enough to standardize orbital geometry across dozens of systems, patient enough to build structures whose function only becomes visible on centennial timescales, and, at some point, gone.',
@@ -146,6 +151,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'phenomena',
     title: 'Null Reefs',
     subtitle: 'Regions of dead hyperspace',
+    initial: true,
     body: [
       'Volumes of space where the hyperspace carrier will not hold — drives fail, coasting ships stall, and the Signal drops to inaudibility. Reefs cluster around old Forebear installations, as though something there is absorbing the tone.',
       'Debris fields and derelicts accumulate at reef edges the way flotsam gathers at a shoreline. Cautious captains salvage there. Impatient captains join the inventory.',
@@ -156,6 +162,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     category: 'phenomena',
     title: 'Silent Chords',
     subtitle: 'Standing hyperspace harmonics',
+    initial: true,
     body: [
       'Occasional stable interference patterns in the hyperspace carrier — you fly through one and, for a few seconds, the Signal thickens from a single held note into something with structure. The Collective build shrines around the persistent ones.',
       'The chord passes. The memory of it, most captains report, does not.',
