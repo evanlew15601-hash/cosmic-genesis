@@ -7,34 +7,54 @@ import { useGame } from '../game/GameContext';
 
 const PAGES: { title: string; body: string[] }[] = [
   {
-    title: 'THE SOURCE ANSWERS',
+    title: 'THE LOCK TURNS OUTWARD',
     body: [
-      'The Warden falls silent. Its hull cools. The tone that has bled through hyperspace for a thousand years thins to a single, held note — then stops.',
-      'For the first time in your life, the void is quiet.',
+      'The keeper stops. Not destroyed — released. Its weapons stow themselves in the same unhurried order they deployed in, and the four-word instruction it has been holding for tens of thousands of years finally completes across your bridge in a language nobody aboard will admit to understanding.',
+      'CARRY IT OR LEAVE. You did not leave. That, it turns out, was the whole of the test: not strength, not fleet tonnage, not the shards. Willingness to be handed something heavy by strangers who are past being able to ask nicely.',
     ],
   },
   {
-    title: 'THE SHARDS SING',
+    title: 'THE EXHALE',
     body: [
-      'The three Precursor Shards lift from your cargo hold of their own accord. They orbit one another, describe a slow chord in the dark, and are gone.',
-      'What remains in their place is not an object. It is a memory that was never yours: a species older than any star on your map, choosing to sleep so that yours could wake.',
+      'The three shards lift out of your hold unassisted, describe one slow interval in the dark, and resolve. Then the tone — the note under every voyage in recorded history, the one the Collective has been trying to answer for fourteen hundred years — thins, and lets go.',
+      'A held breath, released. Choralist Vane was right about the shape and wrong about who was holding it.',
+      'What passes through the ship as it ends is not sound. It is the specific relief of a very old crowd being told, at last, that they may stop.',
     ],
   },
   {
-    title: 'THE ECHOES DISPERSE',
+    title: 'WHAT WAS ACTUALLY THERE',
     body: [
-      'Across the spiral, four factions feel the signal end at the same instant. The Resonance Collective sings a lower key. The Sovereignty logs the silence and does not comment. The Pale Accord updates its archive. The Cinderveil banks its furnace by one degree.',
-      'They will disagree, later, on what it meant. That is how the galaxy stays alive.',
+      'No throne, no engine, no armory. The source orbit holds a listening array the size of a moon, built to receive and never once used for that purpose, because nothing ever called.',
+      'The Forebears did not encode themselves to rule or to hide. They did it to wait somewhere they could not be missed from, in case anyone in the Reach ever grew up enough to make the return trip.',
+      'Their remainder updated for tens of thousands of years, and every update says the same thing, and the shards were only ever the postage.',
+    ],
+  },
+  {
+    title: 'THE REACH GOES QUIET',
+    body: [
+      'Across the spur, four powers register the silence within the same second and handle it exactly as their character demands. The Resonance Collective stops mid-hymn and does not resume for eleven days. Drift Sovereignty reprices nine insurance products.',
+      'The Pale Accord opens its archive — all of it, unasked, to anyone who requests a copy. Keeper Ossian resigns the same evening, having spent a career guarding the answer to a question that is no longer being asked.',
+      'The Cinderveil bank their furnaces one degree and hold a vigil, which nobody who knows them expected, and which nobody who knows them will be allowed to mention.',
+    ],
+  },
+  {
+    title: 'THE FIRST NIGHT AFTER',
+    body: [
+      'Voss takes the helm for the return leg and flies badly for an hour, then well, then quietly. "I keep listening for it," she says. "Nine years old, and I thought it was the sound the stars made. Now the stars don\'t make any sound at all."',
+      'She is not sorry. She checks anyway, twice a shift, the way you touch a step that is no longer loose.',
+      'Somewhere in the hold, the crate the shards travelled in is empty and slightly, permanently cold.',
     ],
   },
   {
     title: 'YOU ARE STILL HERE',
     body: [
-      'You still have a ship. You still have a crew. The stars you have not yet visited still turn on their axes, indifferent and waiting.',
+      'You still have a ship, a crew, a fuel bill, and a map with gaps in it. The Reach is emptier of meaning than it was this morning and correspondingly larger.',
+      'Whatever the next generation decides the silence meant, they will decide it without you. You have a charter, and it says exploration, and there is nothing in it about endings.',
       'The arc is closed. The map is not.',
     ],
   },
 ];
+
 
 export default function EndingOverlay() {
   const { state, actions } = useGame();
