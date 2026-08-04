@@ -5,6 +5,7 @@
 
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
+import { getBeat } from '../game/narrative';
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
@@ -17,6 +18,9 @@ export default function QuestLogOverlay() {
     signalRevealed: state.objective.revealed,
     signalConfronted: q.stage === 'done',
   });
+  // Story beats already performed, in the order they happened.
+  const archive = [...state.narrativeSeen].map(getBeat).filter((b): b is NonNullable<ReturnType<typeof getBeat>> => !!b);
+
   const targetStar = state.stars.find(s => s.id === state.objective.targetStarId);
 
   // Concrete next-step hints per stage.
