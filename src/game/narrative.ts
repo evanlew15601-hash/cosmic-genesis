@@ -72,7 +72,7 @@ const PROLOGUE: NarrativeBeat[] = [
       'The note phases as you cross the outer marker. Not louder. Closer. As though something enormous and very far away has adjusted its posture to face you.',
     ],
     dismiss: 'IGNORE IT (YOU WILL NOT)',
-    codexUnlock: ['the_signal'],
+    codexUnlock: ['the_signal', 'resonants'],
   }),
 ];
 
@@ -191,7 +191,7 @@ const SHARD_MEMORIES: NarrativeBeat[] = [
       'A voice — the recording insists on calling it a hand — explains the safeguard to someone who is frightened. Once we are the tone, we cannot consent to anything. So we will build a keeper, and we will give it one instruction, and the instruction will be a lock we cannot pick from the inside.',
       'The instruction is here in the shard. It is four words long. Three of them are missing.',
     ],
-    codexUnlock: ['arc_warden'],
+    codexUnlock: ['arc_warden', 'keepers_instruction'],
   }),
   beat({
     id: 'memory_3',

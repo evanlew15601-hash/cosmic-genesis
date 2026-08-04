@@ -60,6 +60,19 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     ],
   },
 
+  {
+    id: 'resonants',
+    category: 'universe',
+    title: 'Resonants',
+    subtitle: 'Those who cannot hear past it',
+    initial: true,
+    body: [
+      'A small fraction of hyperspace-capable minds never habituate to the carrier tone. Ports call them resonants; insurers call them a rating class. The clinical literature is thin and mostly concerned with sleep.',
+      'What resonants report is consistent across four species, which is the detail nobody likes: the tone does not merely persist for them, it responds. It phases on approach to certain volumes. It thins when they are afraid. Two independent archives record resonants correctly naming the bearing of the source centuries before anyone had the survey data to check.',
+      'The Accord keeps a register of them. The Sovereignty keeps a shorter one, of the ones who turned out to be useful.',
+    ],
+  },
+
   // ---------- FACTIONS ----------
   {
     id: 'faction_resonance',
@@ -166,6 +179,18 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     body: [
       'Occasional stable interference patterns in the hyperspace carrier — you fly through one and, for a few seconds, the Signal thickens from a single held note into something with structure. The Collective build shrines around the persistent ones.',
       'The chord passes. The memory of it, most captains report, does not.',
+    ],
+  },
+
+  {
+    id: 'keepers_instruction',
+    category: 'forebears',
+    title: 'The Keeper\'s Instruction',
+    subtitle: 'Four words, three missing',
+    body: [
+      'Shard playback establishes that the Forebears, before transcribing themselves into the carrier, anticipated a specific failure: that whatever they became would no longer be able to consent to anything, including its own continuation.',
+      'Their answer was to build a keeper and give it a single instruction — a lock deliberately designed so that the thing they became could not pick it from the inside.',
+      'The instruction survives in shard two as four words. Three are lost to substrate decay. The one that decodes cleanly is "CARRY".',
     ],
   },
 

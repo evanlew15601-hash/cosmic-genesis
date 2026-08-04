@@ -1093,6 +1093,8 @@ export function useGameState() {
       const dt = Math.min(rawDt, 0.04);
       setState(prev => {
         if (prev.phase !== 'melee' || !prev.melee) return prev;
+        // Freeze combat while a story beat is on stage.
+        if (prev.narrativeQueue.length > 0) return prev;
         const keys = keysRef.current;
         const input: MeleeInput = {
           thrust: keys.has('w') || keys.has('arrowup'),
