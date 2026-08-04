@@ -1068,6 +1068,8 @@ export function useGameState() {
           beaconTickSent,
           nearbyDebris,
           codexUnlocked,
+          narrativeQueue,
+
         };
       });
 
