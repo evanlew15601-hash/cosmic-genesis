@@ -40,11 +40,12 @@ export default function TitleScreen() {
           <TitleButton label="CODEX" active={hoveredBtn === 'codex'} onHover={() => setHoveredBtn('codex')} onLeave={() => setHoveredBtn(null)} onClick={actions.toggleCodex} />
         </nav>
 
-        <CodexOverlay />
-
         <p className="absolute bottom-6 font-mono text-[10px] text-muted-foreground/50 tracking-widest">v0.2.0 — CREW & MODULES UPDATE</p>
       </div>
+
+      <CodexOverlay />
     </div>
+
   );
 }
 
