@@ -13,6 +13,7 @@ import { MeleeState, MeleeResult, MeleeInput, createMeleeState, tickMelee } from
 import { ConversationState, getConversationTree, startConversationState } from './conversation';
 import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
 import { getInitialUnlockedCodexIds, codexIdForFactionId } from './codex';
+import { BEAT_IDS, echoBeatId, getBeat, openingBeatIds, shardBeatId } from './narrative';
 import { SeededRandom } from '../engine/random';
 
 // Return a new Set with the given ids added. Used inline in reducers so the
@@ -24,6 +25,16 @@ function unlockCodex(prev: ReadonlySet<string>, ...ids: (string | null | undefin
     if (id && !next.has(id)) { next.add(id); changed = true; }
   }
   return changed ? next : prev as Set<string>;
+}
+
+// Append narrative beat ids to the performance queue, skipping duplicates so a
+// beat is never performed twice in one voyage.
+function queueBeats(prev: readonly string[], seen: ReadonlySet<string>, ...ids: (string | null | undefined)[]): string[] {
+  const out = [...prev];
+  for (const id of ids) {
+    if (id && !seen.has(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
 }
 
 export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over' | 'epilogue';
@@ -84,6 +95,10 @@ export interface GameState {
   showQuestLog: boolean;
   codexUnlocked: Set<string>;
   showCodex: boolean;
+  // Story beats waiting to be performed by TransmissionOverlay, and every beat
+  // already performed this voyage.
+  narrativeQueue: string[];
+  narrativeSeen: Set<string>;
 }
 
 const DEFAULT_SEED = 42;
@@ -145,6 +160,8 @@ function createInitialState(seed: number): GameState {
     showQuestLog: false,
     codexUnlocked: new Set(getInitialUnlockedCodexIds()),
     showCodex: false,
+    narrativeQueue: [],
+    narrativeSeen: new Set<string>(),
   };
 }
 
@@ -273,6 +290,7 @@ export function useGameState() {
         recentDeliveries: null,
         quest,
         codexUnlocked: unlockCodex(prev.codexUnlocked, 'arc_warden', 'arc_signal_source'),
+        narrativeQueue: queueBeats(prev.narrativeQueue, prev.narrativeSeen, BEAT_IDS.wardenApproach),
         player: { ...prev.player, credits, activeJobIds },
         log: [...prev.log.slice(-20), ...confrontLog, `⚔ FINALE: ${bossHandoff.enemyName} engages.`],
       };
@@ -491,13 +509,16 @@ export function useGameState() {
       let quest = prev.quest;
       let shardLog = '';
       let codexUnlocked = prev.codexUnlocked;
+      let narrativeQueue = prev.narrativeQueue;
       if (rollShard(quest, deposit.type, rng)) {
         quest = recordShard(quest, 1);
+        narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, shardBeatId(quest.shards));
         shardLog = ` ◈ Precursor Shard recovered! [${quest.shards}/${quest.shardsRequired}]`;
         codexUnlocked = unlockCodex(codexUnlocked, 'precursor_shards', 'long_hush', 'forebears');
         if (quest.shards === quest.shardsRequired) {
           const target = prev.stars.find(s => s.id === prev.objective.targetStarId);
           shardLog += ` ▶ All shards recovered. Travel to ${target?.name ?? 'the signal source'} and dock to confront it.`;
+          narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.shardsComplete, BEAT_IDS.confrontReady);
         }
       }
 
@@ -509,6 +530,7 @@ export function useGameState() {
           player: { ...prev.player, cargo: newCargo, hull: 0 },
           quest,
           codexUnlocked,
+          narrativeQueue,
           showPlanetScanner: false,
           log: [...prev.log.slice(-20), `Mining accident. Hull breach — all hands lost.`],
         };
@@ -520,6 +542,7 @@ export function useGameState() {
         player: { ...prev.player, cargo: newCargo, hull: newHull },
         quest,
         codexUnlocked,
+        narrativeQueue,
         log: [...prev.log.slice(-20), `Extracted ${added} ${deposit.type}${partial}.${tookDamage ? ` Hull damage: -${hullDmg}.` : ''}${shardLog}`],
       };
     });
@@ -704,6 +727,7 @@ export function useGameState() {
       let quest = prev.quest;
       let questLog: string[] = [];
       let codexUnlocked = prev.codexUnlocked;
+      let narrativeQueue = prev.narrativeQueue;
       // Any conversation reveals that faction's codex entry.
       codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(convo.factionId));
       if (eff.setFlag === 'shared_lore') {
@@ -712,10 +736,12 @@ export function useGameState() {
         // Sharing lore unlocks the deeper Forebears entries.
         codexUnlocked = unlockCodex(codexUnlocked, 'forebears', 'long_hush', 'silent_chords');
         if (quest.echoFactionIds.length > before) {
+          narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, echoBeatId(convo.factionId));
           questLog.push(`◈ Echo gathered from ${faction.name}. [${quest.echoFactionIds.length}/${quest.echoesRequired}]`);
           if (quest.echoFactionIds.length === quest.echoesRequired) {
             questLog.push('▶ All echoes gathered. The chord in your head is nearly whole.');
             questLog.push('▷ Next: recover Precursor Shards by mining xenocryst or darkmatter deposits.');
+            narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.echoesComplete);
           }
         }
       }
@@ -736,6 +762,7 @@ export function useGameState() {
           player: { ...prev.player, credits },
           quest,
           codexUnlocked,
+          narrativeQueue,
           log: [...prev.log.slice(-20), ...questLog, `⚔ ${faction.name} turns hostile — combat engaged.`],
         };
       }
@@ -748,6 +775,7 @@ export function useGameState() {
           player: { ...prev.player, credits },
           quest,
           codexUnlocked,
+          narrativeQueue,
           log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
         };
       }
@@ -760,6 +788,7 @@ export function useGameState() {
         player: { ...prev.player, credits },
         quest,
         codexUnlocked,
+        narrativeQueue,
         log: questLog.length ? [...prev.log.slice(-20), ...questLog] : prev.log,
       };
     });
@@ -773,6 +802,24 @@ export function useGameState() {
     setState(prev => ({ ...prev, showQuestLog: !prev.showQuestLog }));
   }, []);
 
+  // Consume the front beat: unlock whatever codex entries it revealed, mark it
+  // seen so it never replays, and let the next beat take the stage.
+  const advanceNarrative = useCallback(() => {
+    setState(prev => {
+      const id = prev.narrativeQueue[0];
+      if (!id) return prev;
+      const beat = getBeat(id);
+      const seen = new Set(prev.narrativeSeen);
+      seen.add(id);
+      return {
+        ...prev,
+        narrativeQueue: prev.narrativeQueue.slice(1),
+        narrativeSeen: seen,
+        codexUnlocked: beat?.codexUnlock ? unlockCodex(prev.codexUnlocked, ...beat.codexUnlock) : prev.codexUnlocked,
+      };
+    });
+  }, []);
+
   const toggleCodex = useCallback(() => {
     setState(prev => ({ ...prev, showCodex: !prev.showCodex }));
   }, []);
@@ -780,7 +827,8 @@ export function useGameState() {
   const newGame = useCallback((seed?: number) => {
     const s = seed ?? Math.floor(Math.random() * 999999);
     rngRef.current = new SeededRandom(s + 7777);
-    setState(createInitialState(s));
+    const fresh = createInitialState(s);
+    setState({ ...fresh, narrativeQueue: openingBeatIds() });
   }, []);
 
   // Start real-time melee combat from an ambush encounter
@@ -898,6 +946,8 @@ export function useGameState() {
 
       setState(prev => {
         if (prev.phase !== 'galaxy') return prev;
+        // A story beat holds the stage — freeze the sim so reading is safe.
+        if (prev.narrativeQueue.length > 0) return prev;
         const keys = keysRef.current;
         const thrustInput = keys.has('w') || keys.has('arrowup');
         const leftInput = keys.has('a') || keys.has('arrowleft');
@@ -923,6 +973,7 @@ export function useGameState() {
         let beaconCooldown = prev.distressBeaconCooldown;
         let beaconTickSent = prev.beaconTickSent;
         let codexUnlocked = prev.codexUnlocked;
+        let narrativeQueue = prev.narrativeQueue;
 
         let nearestId: string | null = null;
         let nearestDist = Infinity;
@@ -944,6 +995,7 @@ export function useGameState() {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
               newObjective = { ...newObjective, revealed: true };
               codexUnlocked = unlockCodex(codexUnlocked, 'arc_signal_source', 'null_reefs');
+              narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.triangulated);
               if (targetStar) {
                 newLog = [...newLog.slice(-20),
                   `▶ SIGNAL TRIANGULATED: ${targetStar.name}.`,
@@ -1076,6 +1128,7 @@ export function useGameState() {
     startConversation, chooseConversation, endConversation,
     toggleQuestLog,
     toggleCodex,
+    advanceNarrative,
     newGame,
   };
 }
