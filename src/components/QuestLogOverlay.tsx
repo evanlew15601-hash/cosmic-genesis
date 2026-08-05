@@ -143,6 +143,15 @@ export default function QuestLogOverlay() {
                     » {dynamicHint(id) ?? info.hint}
                   </p>
                 )}
+                {isActive && id === 'confront' && targetStar && (
+                  <button
+                    onClick={() => { actions.plotCourse(targetStar.id); actions.toggleQuestLog(); }}
+                    className="mt-2 font-mono text-[9px] tracking-widest text-primary border border-primary/40 hover:bg-primary/10 px-2 py-1"
+                  >
+                    ▸ PLOT COURSE — {targetStar.name.toUpperCase()}
+                  </button>
+                )}
+
               </div>
             );
           })}
