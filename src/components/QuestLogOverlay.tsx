@@ -183,7 +183,6 @@ export default function QuestLogOverlay() {
             </div>
             <div className="space-y-1">
               {archive.filter(b => filter === 'all' || b.kind === filter).map(b => (
-
                 <button
                   key={b.id}
                   onClick={() => actions.replayBeat(b.id)}
@@ -195,7 +194,7 @@ export default function QuestLogOverlay() {
                       ▶ REPLAY
                     </span>
                   </div>
-                  <div className="font-mono text-[8px] text-muted-foreground/50 tracking-widest">
+                  <div className={`font-mono text-[8px] tracking-widest ${KIND_TINT[b.kind]}`}>
                     {b.label}{b.speaker ? ` · ${b.speaker}` : ''}
                   </div>
                 </button>
