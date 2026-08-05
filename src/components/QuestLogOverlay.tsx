@@ -73,20 +73,38 @@ export default function QuestLogOverlay() {
   // Render only the meaningful stages (skip 'done' tile unless arc complete)
   const visibleStages = STAGE_ORDER.filter(s => s !== 'done' || q.stage === 'done');
 
+  // Overall arc completion: every tracked step across all stages.
+  const stepsTotal = state.objective.starsNeeded + q.echoesRequired + q.shardsRequired + 1;
+  const stepsDone =
+    Math.min(state.player.starsExplored, state.objective.starsNeeded) +
+    Math.min(q.echoFactionIds.length, q.echoesRequired) +
+    Math.min(q.shards, q.shardsRequired) +
+    (q.stage === 'done' ? 1 : 0);
+  const arcPct = Math.round((Math.min(stepsDone, stepsTotal) / stepsTotal) * 100);
+
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" onClick={actions.toggleQuestLog} />
       <div className="relative hud-panel rounded-sm p-5 w-[560px] max-w-[92vw] max-h-[85vh] overflow-y-auto animate-warp-in">
-        <div className="flex items-center justify-between mb-4 pb-2 border-b border-primary/30">
-          <div>
-            <p className="font-display text-[10px] tracking-[0.3em] text-primary">QUEST LOG</p>
-            <p className="font-mono text-[9px] text-muted-foreground/70 italic">The Resonant Signal</p>
+        <div className="mb-4 pb-2 border-b border-primary/30">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-display text-[10px] tracking-[0.3em] text-primary">QUEST LOG</p>
+              <p className="font-mono text-[9px] text-muted-foreground/70 italic">The Resonant Signal</p>
+            </div>
+            <button onClick={actions.toggleQuestLog}
+              className="font-mono text-[10px] text-muted-foreground hover:text-foreground border border-foreground/20 px-2 py-0.5">
+              ✕ CLOSE [J]
+            </button>
           </div>
-          <button onClick={actions.toggleQuestLog}
-            className="font-mono text-[10px] text-muted-foreground hover:text-foreground border border-foreground/20 px-2 py-0.5">
-            ✕ CLOSE [J]
-          </button>
+          <div className="mt-2.5 flex items-center gap-2">
+            <div className="flex-1 h-[3px] bg-foreground/10 overflow-hidden">
+              <div className="h-full bg-primary transition-all duration-500" style={{ width: `${arcPct}%` }} />
+            </div>
+            <span className="font-mono text-[8px] text-primary/70 tracking-widest">{arcPct}% ARC</span>
+          </div>
         </div>
+
 
         <div className="space-y-3">
           {visibleStages.map(id => {
