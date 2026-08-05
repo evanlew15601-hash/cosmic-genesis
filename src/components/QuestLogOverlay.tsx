@@ -3,14 +3,31 @@
 // Shows every stage of the arc with a status indicator, plus a short hint for
 // the active stage so the player always knows the next concrete step.
 
+import { useState } from 'react';
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
-import { getBeat } from '../game/narrative';
+import { BeatKind, getBeat } from '../game/narrative';
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
+const KIND_FILTERS: { id: BeatKind | 'all'; label: string }[] = [
+  { id: 'all', label: 'ALL' },
+  { id: 'transmission', label: 'HAILS' },
+  { id: 'memory', label: 'MEMORIES' },
+  { id: 'chord', label: 'CHORDS' },
+  { id: 'dispatch', label: 'DISPATCHES' },
+];
+
+const KIND_TINT: Record<BeatKind, string> = {
+  transmission: 'text-primary/70',
+  memory: 'text-accent/80',
+  chord: 'text-primary/50',
+  dispatch: 'text-foreground/50',
+};
+
 export default function QuestLogOverlay() {
   const { state, actions } = useGame();
+  const [filter, setFilter] = useState<BeatKind | 'all'>('all');
   if (!state.showQuestLog) return null;
 
   const q = state.quest;
@@ -56,20 +73,38 @@ export default function QuestLogOverlay() {
   // Render only the meaningful stages (skip 'done' tile unless arc complete)
   const visibleStages = STAGE_ORDER.filter(s => s !== 'done' || q.stage === 'done');
 
+  // Overall arc completion: every tracked step across all stages.
+  const stepsTotal = state.objective.starsNeeded + q.echoesRequired + q.shardsRequired + 1;
+  const stepsDone =
+    Math.min(state.player.starsExplored, state.objective.starsNeeded) +
+    Math.min(q.echoFactionIds.length, q.echoesRequired) +
+    Math.min(q.shards, q.shardsRequired) +
+    (q.stage === 'done' ? 1 : 0);
+  const arcPct = Math.round((Math.min(stepsDone, stepsTotal) / stepsTotal) * 100);
+
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" onClick={actions.toggleQuestLog} />
       <div className="relative hud-panel rounded-sm p-5 w-[560px] max-w-[92vw] max-h-[85vh] overflow-y-auto animate-warp-in">
-        <div className="flex items-center justify-between mb-4 pb-2 border-b border-primary/30">
-          <div>
-            <p className="font-display text-[10px] tracking-[0.3em] text-primary">QUEST LOG</p>
-            <p className="font-mono text-[9px] text-muted-foreground/70 italic">The Resonant Signal</p>
+        <div className="mb-4 pb-2 border-b border-primary/30">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-display text-[10px] tracking-[0.3em] text-primary">QUEST LOG</p>
+              <p className="font-mono text-[9px] text-muted-foreground/70 italic">The Resonant Signal</p>
+            </div>
+            <button onClick={actions.toggleQuestLog}
+              className="font-mono text-[10px] text-muted-foreground hover:text-foreground border border-foreground/20 px-2 py-0.5">
+              ✕ CLOSE [J]
+            </button>
           </div>
-          <button onClick={actions.toggleQuestLog}
-            className="font-mono text-[10px] text-muted-foreground hover:text-foreground border border-foreground/20 px-2 py-0.5">
-            ✕ CLOSE [J]
-          </button>
+          <div className="mt-2.5 flex items-center gap-2">
+            <div className="flex-1 h-[3px] bg-foreground/10 overflow-hidden">
+              <div className="h-full bg-primary transition-all duration-500" style={{ width: `${arcPct}%` }} />
+            </div>
+            <span className="font-mono text-[8px] text-primary/70 tracking-widest">{arcPct}% ARC</span>
+          </div>
         </div>
+
 
         <div className="space-y-3">
           {visibleStages.map(id => {
@@ -108,6 +143,15 @@ export default function QuestLogOverlay() {
                     » {dynamicHint(id) ?? info.hint}
                   </p>
                 )}
+                {isActive && id === 'confront' && targetStar && (
+                  <button
+                    onClick={() => { actions.plotCourse(targetStar.id); actions.toggleQuestLog(); }}
+                    className="mt-2 font-mono text-[9px] tracking-widest text-primary border border-primary/40 hover:bg-primary/10 px-2 py-1"
+                  >
+                    ▸ PLOT COURSE — {targetStar.name.toUpperCase()}
+                  </button>
+                )}
+
               </div>
             );
           })}
@@ -119,8 +163,26 @@ export default function QuestLogOverlay() {
             <p className="font-display text-[9px] tracking-[0.3em] text-accent/80 mb-2">
               TRANSMISSION ARCHIVE <span className="font-mono text-foreground/40">{archive.length}</span>
             </p>
+            <div className="flex flex-wrap gap-1 mb-2">
+              {KIND_FILTERS.map(f => {
+                const count = f.id === 'all' ? archive.length : archive.filter(b => b.kind === f.id).length;
+                if (count === 0 && f.id !== 'all') return null;
+                const on = filter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => setFilter(f.id)}
+                    className={`font-mono text-[8px] tracking-widest px-1.5 py-0.5 border ${
+                      on ? 'border-accent/60 text-accent bg-accent/10' : 'border-foreground/15 text-muted-foreground/60 hover:text-foreground/80'
+                    }`}
+                  >
+                    {f.label} {count}
+                  </button>
+                );
+              })}
+            </div>
             <div className="space-y-1">
-              {archive.map(b => (
+              {archive.filter(b => filter === 'all' || b.kind === filter).map(b => (
                 <button
                   key={b.id}
                   onClick={() => actions.replayBeat(b.id)}
@@ -132,7 +194,7 @@ export default function QuestLogOverlay() {
                       ▶ REPLAY
                     </span>
                   </div>
-                  <div className="font-mono text-[8px] text-muted-foreground/50 tracking-widest">
+                  <div className={`font-mono text-[8px] tracking-widest ${KIND_TINT[b.kind]}`}>
                     {b.label}{b.speaker ? ` · ${b.speaker}` : ''}
                   </div>
                 </button>
