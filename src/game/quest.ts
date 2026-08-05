@@ -53,31 +53,31 @@ export const QUEST_STAGES: Record<QuestStageId, QuestStageInfo> = {
   signal: {
     id: 'signal',
     title: 'I. Listen for the Signal',
-    summary: 'A repeating tone bleeds through hyperspace. Explore enough star systems to triangulate its source.',
+    summary: 'One held note under every voyage in living memory. Most captains hear past it; you cannot. Stack enough survey samples from enough systems and the tone stops being weather and becomes a bearing.',
     hint: 'Visit unexplored stars until the signal can be located.',
   },
   echoes: {
     id: 'echoes',
     title: 'II. Gather the Echoes',
-    summary: 'The captains of the old factions all hear something. Hail at least three different factions and draw out their lore — they each remember a fragment of the song.',
+    summary: 'Every power in the Reach has a private answer for the tone, and no two of them agree. Draw the lore out of three of them: a held breath, a subtraction, a remainder that updates. The contradiction is the evidence.',
     hint: 'Dock at faction stations and HAIL CAPTAIN. Ask about their lore.',
   },
   shards: {
     id: 'shards',
     title: 'III. Recover Precursor Shards',
-    summary: 'The shards resonate with the signal. They lie buried in the rarest mineral deposits — xenocryst and darkmatter. Recover three.',
+    summary: 'Forebear shards do not merely resonate — they play back. Three of them held together resolve the tone into an interval, and the recordings inside are addressed to whoever gets that far. Dig for xenocryst and darkmatter.',
     hint: 'Mine xenocryst or darkmatter deposits. Each carries a chance of yielding a shard.',
   },
   confront: {
     id: 'confront',
     title: 'IV. Confront the Source',
-    summary: 'You have the echoes and the shards. Travel to the triangulated source star and dock — what waits there has waited a long time.',
+    summary: 'Echoes, shards, bearing. What holds that orbit was built as a lock its makers could not pick from inside, and it has been waiting to be asked properly. Dock at the source and answer it.',
     hint: 'Dock at the signal source star to complete the arc.',
   },
   done: {
     id: 'done',
     title: 'V. Resonance Achieved',
-    summary: 'The shards sang back, and the source answered. The arc is complete. The galaxy is still here, but it is listening differently now.',
+    summary: 'The keeper stood down, the shards dispersed, and the tone that underwrote every hyperspace voyage in recorded history has stopped. The Reach is quieter than it has ever been. Nobody yet agrees whether that is mercy.',
     hint: 'Continue exploring or start a new game.',
   },
 };

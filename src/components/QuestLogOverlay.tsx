@@ -5,6 +5,7 @@
 
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
+import { getBeat } from '../game/narrative';
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
@@ -17,6 +18,9 @@ export default function QuestLogOverlay() {
     signalRevealed: state.objective.revealed,
     signalConfronted: q.stage === 'done',
   });
+  // Story beats already performed, in the order they happened.
+  const archive = [...state.narrativeSeen].map(getBeat).filter((b): b is NonNullable<ReturnType<typeof getBeat>> => !!b);
+
   const targetStar = state.stars.find(s => s.id === state.objective.targetStarId);
 
   // Concrete next-step hints per stage.
@@ -109,10 +113,39 @@ export default function QuestLogOverlay() {
           })}
         </div>
 
+        {/* Transmission archive — every story beat already performed, replayable. */}
+        {archive.length > 0 && (
+          <div className="mt-5 pt-3 border-t border-foreground/10">
+            <p className="font-display text-[9px] tracking-[0.3em] text-accent/80 mb-2">
+              TRANSMISSION ARCHIVE <span className="font-mono text-foreground/40">{archive.length}</span>
+            </p>
+            <div className="space-y-1">
+              {archive.map(b => (
+                <button
+                  key={b.id}
+                  onClick={() => actions.replayBeat(b.id)}
+                  className="w-full text-left px-2 py-1.5 border-l-2 border-transparent hover:border-accent hover:bg-foreground/[0.03] transition-colors group"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-mono text-[10px] text-foreground/80">{b.title}</span>
+                    <span className="font-mono text-[8px] text-muted-foreground/40 group-hover:text-accent">
+                      ▶ REPLAY
+                    </span>
+                  </div>
+                  <div className="font-mono text-[8px] text-muted-foreground/50 tracking-widest">
+                    {b.label}{b.speaker ? ` · ${b.speaker}` : ''}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <p className="mt-4 font-mono text-[8px] text-muted-foreground/40 text-center tracking-widest">
           Press [J] anywhere to toggle this log.
         </p>
       </div>
+
     </div>
   );
 }

@@ -60,6 +60,19 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     ],
   },
 
+  {
+    id: 'resonants',
+    category: 'universe',
+    title: 'Resonants',
+    subtitle: 'Those who cannot hear past it',
+    initial: true,
+    body: [
+      'A small fraction of hyperspace-capable minds never habituate to the carrier tone. Ports call them resonants; insurers call them a rating class. The clinical literature is thin and mostly concerned with sleep.',
+      'What resonants report is consistent across four species, which is the detail nobody likes: the tone does not merely persist for them, it responds. It phases on approach to certain volumes. It thins when they are afraid. Two independent archives record resonants correctly naming the bearing of the source centuries before anyone had the survey data to check.',
+      'The Accord keeps a register of them. The Sovereignty keeps a shorter one, of the ones who turned out to be useful.',
+    ],
+  },
+
   // ---------- FACTIONS ----------
   {
     id: 'faction_resonance',
@@ -169,6 +182,18 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     ],
   },
 
+  {
+    id: 'keepers_instruction',
+    category: 'forebears',
+    title: 'The Keeper\'s Instruction',
+    subtitle: 'Four words, three missing',
+    body: [
+      'Shard playback establishes that the Forebears, before transcribing themselves into the carrier, anticipated a specific failure: that whatever they became would no longer be able to consent to anything, including its own continuation.',
+      'Their answer was to build a keeper and give it a single instruction — a lock deliberately designed so that the thing they became could not pick it from the inside.',
+      'The instruction survives in shard two as four words. Three are lost to substrate decay. The one that decodes cleanly is "CARRY".',
+    ],
+  },
+
   // ---------- MAIN ARC ----------
   {
     id: 'arc_signal_source',
@@ -197,8 +222,9 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     title: 'The Answer',
     subtitle: 'After the Warden',
     body: [
-      'Whatever the Signal was — question, warning, invitation, or simply the sound the Forebears made when they left — you have heard it out. The tone that has been the background of every hyperspace voyage in living memory has stopped.',
-      'The Reach is quieter than it has ever been in recorded history. This is, on balance, unsettling. The factions will spend the next generation arguing about what it means. You do not have to be there for that argument. There are still stars on the map you have not visited.',
+      'What held the source orbit was a listening array the size of a moon, built to receive and never once used for that purpose, because nothing ever called. The keeper in front of it was a lock its makers installed against themselves, and its instruction was four words long: CARRY IT OR LEAVE.',
+      'The Forebears did not transcribe themselves into the carrier to rule, to hide, or to ascend. They did it to wait somewhere they could not be missed from — and having become unable to consent to anything, they could not end it themselves. The shards were postage. The tone was a held breath.',
+      'It has been released. The Reach is quieter than it has ever been in recorded history, which is, on balance, unsettling. The factions will spend a generation arguing about what it meant. You do not have to be there for that argument. There are still stars on the map you have not visited.',
     ],
   },
 ];
