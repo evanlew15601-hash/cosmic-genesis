@@ -3,14 +3,31 @@
 // Shows every stage of the arc with a status indicator, plus a short hint for
 // the active stage so the player always knows the next concrete step.
 
+import { useState } from 'react';
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
-import { getBeat } from '../game/narrative';
+import { BeatKind, getBeat } from '../game/narrative';
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
+const KIND_FILTERS: { id: BeatKind | 'all'; label: string }[] = [
+  { id: 'all', label: 'ALL' },
+  { id: 'transmission', label: 'HAILS' },
+  { id: 'memory', label: 'MEMORIES' },
+  { id: 'chord', label: 'CHORDS' },
+  { id: 'dispatch', label: 'DISPATCHES' },
+];
+
+const KIND_TINT: Record<BeatKind, string> = {
+  transmission: 'text-primary/70',
+  memory: 'text-accent/80',
+  chord: 'text-primary/50',
+  dispatch: 'text-foreground/50',
+};
+
 export default function QuestLogOverlay() {
   const { state, actions } = useGame();
+  const [filter, setFilter] = useState<BeatKind | 'all'>('all');
   if (!state.showQuestLog) return null;
 
   const q = state.quest;
