@@ -13,10 +13,10 @@ import { useGame } from '../game/GameContext';
 import { BeatKind, NOISE_GLYPHS, getBeat } from '../game/narrative';
 
 const TYPE_SPEED: Record<BeatKind, number> = {
-  transmission: 34,
-  memory: 26,
-  chord: 20,
-  dispatch: 40,
+  transmission: 48,
+  memory: 36,
+  chord: 30,
+  dispatch: 56,
 };
 
 const ACCENT: Record<BeatKind, { text: string; border: string; glow: string; bar: string }> = {
