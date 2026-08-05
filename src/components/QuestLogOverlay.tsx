@@ -163,8 +163,27 @@ export default function QuestLogOverlay() {
             <p className="font-display text-[9px] tracking-[0.3em] text-accent/80 mb-2">
               TRANSMISSION ARCHIVE <span className="font-mono text-foreground/40">{archive.length}</span>
             </p>
+            <div className="flex flex-wrap gap-1 mb-2">
+              {KIND_FILTERS.map(f => {
+                const count = f.id === 'all' ? archive.length : archive.filter(b => b.kind === f.id).length;
+                if (count === 0 && f.id !== 'all') return null;
+                const on = filter === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => setFilter(f.id)}
+                    className={`font-mono text-[8px] tracking-widest px-1.5 py-0.5 border ${
+                      on ? 'border-accent/60 text-accent bg-accent/10' : 'border-foreground/15 text-muted-foreground/60 hover:text-foreground/80'
+                    }`}
+                  >
+                    {f.label} {count}
+                  </button>
+                );
+              })}
+            </div>
             <div className="space-y-1">
-              {archive.map(b => (
+              {archive.filter(b => filter === 'all' || b.kind === filter).map(b => (
+
                 <button
                   key={b.id}
                   onClick={() => actions.replayBeat(b.id)}
