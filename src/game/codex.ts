@@ -222,8 +222,9 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     title: 'The Answer',
     subtitle: 'After the Warden',
     body: [
-      'Whatever the Signal was — question, warning, invitation, or simply the sound the Forebears made when they left — you have heard it out. The tone that has been the background of every hyperspace voyage in living memory has stopped.',
-      'The Reach is quieter than it has ever been in recorded history. This is, on balance, unsettling. The factions will spend the next generation arguing about what it means. You do not have to be there for that argument. There are still stars on the map you have not visited.',
+      'What held the source orbit was a listening array the size of a moon, built to receive and never once used for that purpose, because nothing ever called. The keeper in front of it was a lock its makers installed against themselves, and its instruction was four words long: CARRY IT OR LEAVE.',
+      'The Forebears did not transcribe themselves into the carrier to rule, to hide, or to ascend. They did it to wait somewhere they could not be missed from — and having become unable to consent to anything, they could not end it themselves. The shards were postage. The tone was a held breath.',
+      'It has been released. The Reach is quieter than it has ever been in recorded history, which is, on balance, unsettling. The factions will spend a generation arguing about what it meant. You do not have to be there for that argument. There are still stars on the map you have not visited.',
     ],
   },
 ];
