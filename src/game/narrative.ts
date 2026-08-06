@@ -86,9 +86,9 @@ const TRIANGULATED = beat({
   title: 'DIRECTIONAL BIAS RESOLVED',
   speaker: 'Navigation array — cumulative survey solution',
   lines: [
-    'Enough systems logged, enough carrier samples stacked, and the tone stops being weather and becomes geometry. It is not ambient. It is not everywhere. It leans.',
-    'The solution lands on one star out past the claim lines, in a volume none of the four powers has bothered to formally deny holding — which, in the Reach, is its own kind of statement.',
-    'Voss reads the fix twice, then says the thing you were both avoiding: "If we can solve for it in a month with a survey array, the Accord solved for it centuries ago. So why is nobody there?"',
+    'Enough systems logged that the array can finally do arithmetic with the noise. The carrier isn\'t uniform. It has a direction, and the error bars are tight enough to argue with.',
+    'The fix lands on one star past the claim lines, in a volume none of the four powers has bothered to claim. Out here that usually means somebody already tried.',
+    'Voss runs the solution twice. "A survey rig did that in a month. The Accord has had centuries and better instruments. So where is everybody?"',
   ],
   codexUnlock: ['arc_signal_source'],
 });
