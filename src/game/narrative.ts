@@ -175,9 +175,9 @@ const SHARD_MEMORIES: NarrativeBeat[] = [
     title: 'FIRST PLAYBACK — THE VOTE',
     speaker: 'Shard 1 of 3 · fidelity 31%',
     lines: [
-      'Something like a hall, though the recording has no walls in it. A count is being taken. Not of hands — of consents, each one arriving whole and unhurried, the way a decision might feel to a species that had already outlived its own urgency.',
-      'The proposal, as far as it resolves: our substrate is failing and we decline to be repaired. Move us into the carrier. Not our records. Us.',
-      'The count is not unanimous. The recording preserves the dissent with the same care it preserves the tally, which tells you something about them. It does not preserve what happened to the dissenters, which tells you something else.',
+      'A large room, though the recording contains no walls. A count is under way — not of hands, of agreements, arriving one at a time and in no hurry.',
+      'The proposal, as far as it resolves: the bodies are failing and we decline repair. Move us into the carrier. Not our records. Us.',
+      'It isn\'t unanimous. The recording keeps the objections at the same fidelity as the tally. It doesn\'t say what became of the people who raised them.',
     ],
     codexUnlock: ['precursor_shards', 'forebears'],
   }),
@@ -187,9 +187,9 @@ const SHARD_MEMORIES: NarrativeBeat[] = [
     title: 'SECOND PLAYBACK — THE INSTRUMENT',
     speaker: 'Shard 2 of 3 · fidelity 58%',
     lines: [
-      'Construction, seen from inside the thing being constructed. Orbital rings across dozens of systems, tuned against one another to a tolerance that assumes nobody will ever need to service them.',
-      'A voice — the recording insists on calling it a hand — explains the safeguard to someone who is frightened. Once we are the tone, we cannot consent to anything. So we will build a keeper, and we will give it one instruction, and the instruction will be a lock we cannot pick from the inside.',
-      'The instruction is here in the shard. It is four words long. Three of them are missing.',
+      'Construction work, filmed from inside the thing being built. Rings in orbit across dozens of systems, tuned against each other to a tolerance that assumes nobody will ever come out to service them.',
+      'Someone explains the safeguard to someone else who is frightened. Once we are the tone, we can\'t agree to anything, so we\'re building a keeper and giving it one instruction. A lock we can\'t open from our side.',
+      'The instruction is in the shard. Four words. Three of them are gone.',
     ],
     codexUnlock: ['arc_warden', 'keepers_instruction'],
   }),
@@ -199,10 +199,10 @@ const SHARD_MEMORIES: NarrativeBeat[] = [
     title: 'THIRD PLAYBACK — THE LAST ROOM',
     speaker: 'Shard 3 of 3 · fidelity 94%',
     lines: [
-      'The clearest of the three, and the worst. A small population — the ones who stayed behind to close the door — waiting out the transition in a chamber that is audibly emptying of them.',
-      'They are not afraid. They are bored, and then they are lonely, and then they are neither, and the recording keeps running for what the shard insists was nine hundred more years.',
-      'At the end, one of them speaks in a register your ear reads as apology. "It worked. That is the difficulty. We are still here, and we cannot stop being here, and we can no longer remember why we wanted to be."',
-      'Then, unmistakably, addressed outward — to the shard, to the carrier, to whoever eventually holds three of these at once: "If you are counting, you are the first one to reach three. Please come and finish it."',
+      'The clearest of the three and the hardest to sit through. A few hundred stayed behind to close up. You can hear the chamber getting emptier as they go.',
+      'They aren\'t frightened. They\'re bored, then lonely, then neither, and the recording keeps running for what the shard logs as another nine centuries.',
+      'Near the end one of them says something your ear takes for an apology. "It worked. That\'s the trouble. We\'re still here, we can\'t stop, and none of us remembers wanting this."',
+      'Then, clearly meant for whoever plays this back: "If you\'re counting, you\'re the first to get to three. Come and finish it."',
     ],
     codexUnlock: ['long_hush', 'arc_signal_source'],
   }),
@@ -213,9 +213,9 @@ const SHARDS_COMPLETE = beat({
   kind: 'chord',
   title: 'THE CHORD RESOLVES',
   lines: [
-    'Three shards in one hold. They orbit each other in the crate, slowly, and the tone in your teeth stops being a note and becomes an interval — the specific unbearable one that a room resolves for you whether or not you asked.',
-    'It is not a beacon. It is not a warning. It has the shape, you finally admit, of a request.',
-    'The bearing is unchanged. The distance is not.',
+    'Three shards in one crate. They drift around each other in there, slowly, and the note in your teeth turns into two notes a half-step apart — the kind of interval you want somebody to finish for you.',
+    'Not a beacon, and not a warning either. It sounds more like somebody asking for something.',
+    'The bearing hasn\'t changed. The distance has.',
   ],
 });
 
@@ -225,9 +225,9 @@ const CONFRONT_READY = beat({
   title: 'CLEARED TO APPROACH',
   speaker: 'Kira Voss, off the record',
   lines: [
-    '"Echoes, shards, bearing. That is everything three civilizations know and one dead one left lying around, and it all points at the same star."',
-    '"For the log: I think the thing in that orbit is not guarding the source from us. I think it is guarding us from being what the source needs."',
-    '"Off the log: I have wanted to know what the tone was since I was nine. Set the course."',
+    '"Echoes, shards, bearing. Everything three governments know plus everything one dead one left lying around, and all of it points at the same star."',
+    '"For the log: I don\'t think that thing out there is keeping us off the source. I think it\'s keeping the source off us."',
+    '"Off the log — I\'ve wanted to know what that noise was since I was nine. Set the course."',
   ],
 });
 
@@ -237,10 +237,10 @@ const WARDEN_APPROACH = beat({
   title: 'THE KEEPER SPEAKS ONCE',
   speaker: 'Unidentified construct — source orbit',
   lines: [
-    'It does not hail. It answers, which is worse, because you had not asked anything yet.',
-    'The transmission is four words wide and arrives in every language aboard your ship simultaneously, including two nobody on the bridge can read.',
+    'It doesn\'t hail you. It answers, and you haven\'t asked anything yet.',
+    'Four words, in every language aboard at once, including two nobody on the bridge can read.',
     '"CARRY IT OR LEAVE."',
-    'Then it powers its weapons, patiently, the way a lock turns.',
+    'Then it brings its weapons up, unhurried, like a man locking a door behind you.',
   ],
   dismiss: 'CARRY IT',
   codexUnlock: ['arc_warden'],
