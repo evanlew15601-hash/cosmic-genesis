@@ -32,7 +32,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     body: [
       'You fly the Coilspur Reach — a slow, sparsely-lit spur of an older galactic arm. The stars here are further apart than the maps of ancestral Earth would suggest is comfortable. Between them: hyperspace tides, silent chords, and the constant background hush that gives the region its name.',
       'The Reach is not empty. It was inhabited long before the current tenants arrived. What is left of the previous owners is scattered across the arm in the form of ruined orbital rings, buried shard-deposits, and the low tone that bleeds through hyperspace and will not stop.',
-      'Four factions live here now. None of them agree on what the Reach is for. Most of them are wrong.',
+      'Four factions live here now, and none of them agree on what the Reach is for.',
     ],
   },
   {
@@ -56,7 +56,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     body: [
       'Every hyperspace-capable species in the Reach hears it. A single held tone, faintly modulated, threading through the folded-space carrier. It has been there for as long as the oldest surviving records mention.',
       'Most captains learn to ignore it, the way spacers learn to ignore the sound of their own life support. A minority cannot. Something in the tone — the way it phases when they cross certain regions — feels addressed to them personally.',
-      'You are, as it turns out, in that minority.',
+      'You are one of them.',
     ],
   },
 
@@ -119,7 +119,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     body: [
       'The Cinderveil hold the stellar nurseries and mine the youngest, hottest deposits in the Reach. Their culture treats destruction as a species of authorship: nothing here was, until something else was burned to make room for it.',
       'Their captains fly refitted refinery hulks with visibly-radiating heat sinks. They will trade with you readily. They will also, without warning, decide that today is the day your cargo becomes their raw material.',
-      'They believe the Signal is a furnace. They intend to feed it.',
+      'They think the Signal is a furnace, and they would like to find out what it burns.',
     ],
   },
 
@@ -133,7 +133,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     body: [
       'The Coilspur Reach was, some tens of thousands of years ago, held by a single civilization whom the surviving Accord archives call the Forebears. They left no images of themselves. They left buildings.',
       'What can be inferred from the ruins is limited but consistent: they were unified enough to standardize orbital geometry across dozens of systems, patient enough to build structures whose function only becomes visible on centennial timescales, and, at some point, gone.',
-      'They did not, as far as anyone can tell, migrate. They also did not die in any way that leaves bones.',
+      'Nobody has found an exodus route, and nobody has found remains either.',
     ],
   },
   {
@@ -154,7 +154,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     subtitle: 'What happened to them',
     body: [
       'The Accord\'s best reconstruction — pieced from ruin geometry, shard resonance patterns, and one damaged monument on a Cinderveil-held rim world — is this: the Forebears attempted to encode themselves into the resonance of hyperspace itself. To become the carrier tone rather than beings who rode it.',
-      'The attempt is generally believed to have worked. This is not, on balance, a comforting conclusion. Something is on the other end of that tone, and it has been there, listening, for a very long time.',
+      'Most scholars think it worked, which is the uncomfortable part. Something is on the far end of that tone, and it has been there a very long time.',
     ],
   },
 
@@ -201,8 +201,8 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     title: 'The Source',
     subtitle: 'Triangulated location',
     body: [
-      'Enough exploration of the Reach and the Signal\'s directional bias resolves. It is not diffuse. It is not everywhere. It has a location — a single star, deep enough into unclaimed space that no faction has bothered to formally deny holding it.',
-      'The star is otherwise unremarkable. What surrounds it, in orbit, is not.',
+      'Survey enough of the Reach and the Signal\'s directional bias resolves. The tone is not diffuse — it comes from one star, deep enough into unclaimed space that no faction has bothered to formally deny holding it.',
+      'The star itself is ordinary. What sits in orbit around it is not.',
     ],
   },
   {
@@ -223,7 +223,7 @@ export const CODEX_ENTRIES: CodexEntry[] = [
     subtitle: 'After the Warden',
     body: [
       'What held the source orbit was a listening array the size of a moon, built to receive and never once used for that purpose, because nothing ever called. The keeper in front of it was a lock its makers installed against themselves, and its instruction was four words long: CARRY IT OR LEAVE.',
-      'The Forebears did not transcribe themselves into the carrier to rule, to hide, or to ascend. They did it to wait somewhere they could not be missed from — and having become unable to consent to anything, they could not end it themselves. The shards were postage. The tone was a held breath.',
+      'The Forebears did not move into the carrier to rule anything or to ascend. They did it to wait somewhere they could not be overlooked, and once they were the tone they had no way of agreeing to stop. Someone from outside had to do it for them. The shards were the key, and three of them in one hold was the only proof of intent the keeper would accept.',
       'It has been released. The Reach is quieter than it has ever been in recorded history, which is, on balance, unsettling. The factions will spend a generation arguing about what it meant. You do not have to be there for that argument. There are still stars on the map you have not visited.',
     ],
   },
