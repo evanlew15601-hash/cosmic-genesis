@@ -999,6 +999,10 @@ export function useGameState() {
             const faction = ns.factionId ? prev.factions.find(f => f.id === ns.factionId) : null;
             // Discovering a faction star unlocks its codex entry immediately.
             if (faction) codexUnlocked = unlockCodex(codexUnlocked, codexIdForFactionId(faction.id));
+            if (faction) narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.firstContact);
+            if (!newObjective.revealed && starsExplored * 2 >= newObjective.starsNeeded) {
+              narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.halfway);
+            }
             newLog = [...newLog.slice(-20), `★ Discovered ${ns.name}.${faction ? ' ' + faction.name + '.' : ''} [${starsExplored}/${newObjective.starsNeeded}]`];
             if (!newObjective.revealed && starsExplored >= newObjective.starsNeeded) {
               const targetStar = prev.stars.find(s => s.id === newObjective.targetStarId);
@@ -1054,12 +1058,19 @@ export function useGameState() {
           const ns = newStars.find(s => s.id === nearestId);
           if (ns && (ns.encounterGroup === 'debris_field' || ns.encounterGroup === 'danger_zone')) nearbyDebris = true;
         }
+        // Sliding into a null reef for the first time is a story event.
+        if (nearbyDebris && !prev.nearbyDebris) {
+          narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.reef);
+        }
 
         const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
         if (encounter) lastEncounterTick = newTick;
 
         if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
         if (newFuel <= 0 && prev.player.fuel > 0) newLog = [...newLog.slice(-20), '⚠ FUEL DEPLETED. You are adrift. Press B for distress beacon.'];
+        if (newFuel <= 0 && prev.player.fuel > 0) {
+          narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.adrift);
+        }
 
         return {
           ...prev,
