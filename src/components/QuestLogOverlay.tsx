@@ -196,6 +196,9 @@ export default function QuestLogOverlay() {
                   </div>
                   <div className={`font-mono text-[8px] tracking-widest ${KIND_TINT[b.kind]}`}>
                     {b.label}{b.speaker ? ` · ${b.speaker}` : ''}
+                    {b.codexUnlock?.length ? (
+                      <span className="text-accent/70"> · ◈ {b.codexUnlock.length} CODEX</span>
+                    ) : null}
                   </div>
                 </button>
               ))}
