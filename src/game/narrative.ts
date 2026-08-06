@@ -247,6 +247,64 @@ const WARDEN_APPROACH = beat({
 });
 
 // ---------------------------------------------------------------------------
+// Interludes — beats that fire off the *world*, not the quest ladder. The arc
+// has four milestones; a voyage has hundreds of small events. These hook the
+// events the sim already tracks (first alien contact, halfway to a fix, a null
+// reef under the hull, running dry) so the story keeps speaking between
+// milestones instead of going silent for an hour of mining.
+// ---------------------------------------------------------------------------
+
+const INTERLUDES: Record<string, NarrativeBeat> = {
+  first_contact: beat({
+    id: 'interlude_first_contact',
+    kind: 'dispatch',
+    title: 'FIRST OCCUPIED ORBIT',
+    speaker: 'Kira Voss — approach watch',
+    lines: [
+      'Traffic control, of a sort. Beacons that were not placed by anyone you can invoice, running a handshake protocol older than your charter.',
+      '"They logged us before we logged them," Voss says. "Which means they were already listening. Everyone out here is already listening — that is the whole economy of the Reach."',
+      'Hail them. Ask about the tone. Nobody in four species has ever once said they cannot hear it.',
+    ],
+    codexUnlock: ['coilspur_reach', 'hyperspace_travel'],
+  }),
+  halfway: beat({
+    id: 'interlude_halfway',
+    kind: 'chord',
+    title: 'THE NOTE LEANS',
+    lines: [
+      'Half the survey volume logged, and the array starts refusing to call the carrier ambient. There is a bias in it — small, consistent, in a direction.',
+      'You notice something worse than the bias: you stopped hearing the tone three days ago, the way you stop hearing your own drive. It did not stop. You accommodated.',
+      'Voss, without being asked, turns the bridge audio down two decibels. Neither of you mentions it again.',
+    ],
+    codexUnlock: ['resonants', 'the_signal'],
+  }),
+  reef: beat({
+    id: 'interlude_reef',
+    kind: 'chord',
+    title: 'A HOLE IN THE CARRIER',
+    lines: [
+      'The tone thins out here, and thinning is not something a tone is supposed to do. Instruments report the volume as quiet. Your teeth report it as missing.',
+      'Sovereignty charts mark these as null reefs and price hull loss into the freight rate. Accord charts mark them and say nothing. Resonance Collective charts do not mark them at all, which their choralists insist is not an omission.',
+      'Whatever the carrier is, something here has been taking bites out of it. The debris in the volume is older than the reef.',
+    ],
+    codexUnlock: ['null_reefs', 'silent_chords'],
+  }),
+  adrift: beat({
+    id: 'interlude_adrift',
+    kind: 'dispatch',
+    title: 'DEAD DRIVE',
+    speaker: 'Kira Voss — reserve isotope at zero',
+    lines: [
+      '"Well," Voss says, in the tone of someone filing a grievance with physics, "now we find out how patient you are."',
+      'With the drive cold, the tone is the loudest thing aboard. No fold field to mask it, no thrust noise to hide inside. It fills the hull the way water fills a boot.',
+      'Nine hundred years, the third shard said. They were bored, then lonely, then neither. You have been drifting for eleven minutes and you already understand the order.',
+      'The distress beacon is on the console. [B]. Someone in the Reach will answer, and they will want paying.',
+    ],
+    codexUnlock: ['long_hush'],
+  }),
+};
+
+// ---------------------------------------------------------------------------
 
 const ALL: NarrativeBeat[] = [
   ...PROLOGUE,
@@ -257,7 +315,9 @@ const ALL: NarrativeBeat[] = [
   SHARDS_COMPLETE,
   CONFRONT_READY,
   WARDEN_APPROACH,
+  ...Object.values(INTERLUDES),
 ];
+
 
 export const NARRATIVE_BEATS: Record<string, NarrativeBeat> = Object.fromEntries(
   ALL.map(b => [b.id, b]),
