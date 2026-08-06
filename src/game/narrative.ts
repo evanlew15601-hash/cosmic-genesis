@@ -348,7 +348,12 @@ export const BEAT_IDS = {
   shardsComplete: SHARDS_COMPLETE.id,
   confrontReady: CONFRONT_READY.id,
   wardenApproach: WARDEN_APPROACH.id,
+  firstContact: INTERLUDES.first_contact.id,
+  halfway: INTERLUDES.halfway.id,
+  reef: INTERLUDES.reef.id,
+  adrift: INTERLUDES.adrift.id,
 } as const;
+
 
 /** Glyph pool used by the overlay to garble undecoded memory text. */
 export const NOISE_GLYPHS = '▖▘▝▗▚▞░▒▓·:∷⟊⟟⌁∴≡⋮⋯';
