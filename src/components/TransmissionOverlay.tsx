@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../game/GameContext';
+import { CODEX_ENTRIES } from '../game/codex';
 import { BeatKind, NOISE_GLYPHS, getBeat } from '../game/narrative';
 
 const TYPE_SPEED: Record<BeatKind, number> = {
@@ -132,6 +133,12 @@ export default function TransmissionOverlay() {
   if (!beat) return null;
 
   const accent = ACCENT[beat.kind];
+  // Codex entries this beat reveals that the player does not have yet.
+  const newCodex = (beat.codexUnlock ?? [])
+    .filter(id => !state.codexUnlocked.includes(id))
+    .map(id => CODEX_ENTRIES.find(e => e.id === id)?.title)
+    .filter((t): t is string => !!t);
+
   // Slice the concatenated reveal back out per line, with a decoding window.
   let cursor = 0;
   const rendered = beat.lines.map(line => {
@@ -192,6 +199,18 @@ export default function TransmissionOverlay() {
               ) : null,
             )}
           </div>
+
+          {/* Beats that reveal lore say so, so the codex feels earned. */}
+          {done && newCodex.length > 0 && (
+            <div className="mt-4 pt-2 border-t border-foreground/10">
+              <p className="font-mono text-[8px] tracking-[0.25em] text-accent/80">
+                ◈ ARCHIVED TO CODEX [K]
+              </p>
+              <p className="font-mono text-[9px] text-foreground/60 mt-0.5">
+                {newCodex.join(' · ')}
+              </p>
+            </div>
+          )}
 
           <div className="mt-5 flex items-center justify-between gap-3">
             <p className="font-mono text-[8px] tracking-widest text-muted-foreground/40">
