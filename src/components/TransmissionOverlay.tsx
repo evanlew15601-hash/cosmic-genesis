@@ -135,7 +135,7 @@ export default function TransmissionOverlay() {
   const accent = ACCENT[beat.kind];
   // Codex entries this beat reveals that the player does not have yet.
   const newCodex = (beat.codexUnlock ?? [])
-    .filter(id => !state.codexUnlocked.includes(id))
+    .filter(id => !state.codexUnlocked.has(id))
     .map(id => CODEX_ENTRIES.find(e => e.id === id)?.title)
     .filter((t): t is string => !!t);
 
