@@ -9,48 +9,48 @@ const PAGES: { title: string; body: string[] }[] = [
   {
     title: 'THE LOCK TURNS OUTWARD',
     body: [
-      'The keeper stops. Not destroyed — released. Its weapons stow themselves in the same unhurried order they deployed in, and the four-word instruction it has been holding for tens of thousands of years finally completes across your bridge in a language nobody aboard will admit to understanding.',
-      'CARRY IT OR LEAVE. You did not leave. That, it turns out, was the whole of the test: not strength, not fleet tonnage, not the shards. Willingness to be handed something heavy by strangers who are past being able to ask nicely.',
+      'The keeper stops. Not wrecked — stood down. Its weapons stow in the same unhurried order they came up in, and the four-word instruction it has been carrying for tens of thousands of years finishes itself across your bridge in a language nobody aboard will admit to reading.',
+      'CARRY IT OR LEAVE. You didn\'t leave. That was the whole test, apparently. Not tonnage, not the shards. Just whether someone would agree to take on a job from strangers who were long past being able to ask for help.',
     ],
   },
   {
     title: 'THE EXHALE',
     body: [
-      'The three shards lift out of your hold unassisted, describe one slow interval in the dark, and resolve. Then the tone — the note under every voyage in recorded history, the one the Collective has been trying to answer for fourteen hundred years — thins, and lets go.',
-      'A held breath, released. Choralist Vane was right about the shape and wrong about who was holding it.',
-      'What passes through the ship as it ends is not sound. It is the specific relief of a very old crowd being told, at last, that they may stop.',
+      'The three shards lift out of the hold on their own, hang there a moment, and settle into one clean interval. Then the tone — the note under every voyage on record, the one the Collective has been trying to finish for fourteen centuries — thins out and lets go.',
+      'Vane had the shape of it right and the owner of it wrong. Nobody was holding that breath on purpose by the end.',
+      'What goes through the ship isn\'t a sound. It\'s closer to the feeling of a very old crowd being told they can go home.',
     ],
   },
   {
     title: 'WHAT WAS ACTUALLY THERE',
     body: [
-      'No throne, no engine, no armory. The source orbit holds a listening array the size of a moon, built to receive and never once used for that purpose, because nothing ever called.',
-      'The Forebears did not encode themselves to rule or to hide. They did it to wait somewhere they could not be missed from, in case anyone in the Reach ever grew up enough to make the return trip.',
-      'Their remainder updated for tens of thousands of years, and every update says the same thing, and the shards were only ever the postage.',
+      'No throne, no weapon, no vault. The source orbit holds a listening array about the size of a moon, built to receive, never once used for it, because nothing ever called.',
+      'The Forebears didn\'t move into the carrier to rule or to hide. They did it to wait somewhere they couldn\'t be overlooked, in case anybody in the Reach ever came looking.',
+      'They kept updating for tens of thousands of years, and every update said the same short thing, and the shards were only ever the key to the door.',
     ],
   },
   {
     title: 'THE REACH GOES QUIET',
     body: [
-      'Across the spur, four powers register the silence within the same second and handle it exactly as their character demands. The Resonance Collective stops mid-hymn and does not resume for eleven days. Drift Sovereignty reprices nine insurance products.',
-      'The Pale Accord opens its archive — all of it, unasked, to anyone who requests a copy. Keeper Ossian resigns the same evening, having spent a career guarding the answer to a question that is no longer being asked.',
-      'The Cinderveil bank their furnaces one degree and hold a vigil, which nobody who knows them expected, and which nobody who knows them will be allowed to mention.',
+      'Four powers register the silence inside the same second and each handles it exactly the way you\'d expect. The Resonance Collective stops mid-hymn and doesn\'t sing again for eleven days. Drift Sovereignty reprices nine insurance products before the shift ends.',
+      'The Pale Accord opens its archive — all of it, unasked, to anyone who files for a copy. Keeper Ossian resigns that evening, having spent a career guarding the answer to a question nobody is asking anymore.',
+      'The Cinderveil bank their furnaces a single degree and hold a vigil, which no one expected of them and no one will be permitted to bring up.',
     ],
   },
   {
     title: 'THE FIRST NIGHT AFTER',
     body: [
-      'Voss takes the helm for the return leg and flies badly for an hour, then well, then quietly. "I keep listening for it," she says. "Nine years old, and I thought it was the sound the stars made. Now the stars don\'t make any sound at all."',
-      'She is not sorry. She checks anyway, twice a shift, the way you touch a step that is no longer loose.',
-      'Somewhere in the hold, the crate the shards travelled in is empty and slightly, permanently cold.',
+      'Voss takes the helm for the return leg and flies badly for an hour, then well, then without saying anything. "I keep listening for it," she says. "I was nine. I thought it was the sound stars made. Now they don\'t make any sound at all."',
+      'She isn\'t sorry about it. She still checks twice a shift, the way you keep testing a stair that got fixed.',
+      'The crate the shards travelled in is empty, and cold, and stays cold.',
     ],
   },
   {
     title: 'YOU ARE STILL HERE',
     body: [
-      'You still have a ship, a crew, a fuel bill, and a map with gaps in it. The Reach is emptier of meaning than it was this morning and correspondingly larger.',
-      'Whatever the next generation decides the silence meant, they will decide it without you. You have a charter, and it says exploration, and there is nothing in it about endings.',
-      'The arc is closed. The map is not.',
+      'You still have a ship, a crew, a fuel bill, and a chart with holes in it. Nothing about that changed this morning.',
+      'Whatever the next generation decides the silence was worth, they\'ll decide it without you. Your charter says exploration. It doesn\'t say anything about stopping.',
+      'The arc is closed. The map isn\'t.',
     ],
   },
 ];
