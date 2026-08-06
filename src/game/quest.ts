@@ -53,31 +53,31 @@ export const QUEST_STAGES: Record<QuestStageId, QuestStageInfo> = {
   signal: {
     id: 'signal',
     title: 'I. Listen for the Signal',
-    summary: 'One held note under every voyage in living memory. Most captains hear past it; you cannot. Stack enough survey samples from enough systems and the tone stops being weather and becomes a bearing.',
+    summary: 'One low note under every voyage in living memory. Most captains stop hearing it; you never did. Log enough systems and the survey array can turn that noise into a bearing.',
     hint: 'Visit unexplored stars until the signal can be located.',
   },
   echoes: {
     id: 'echoes',
     title: 'II. Gather the Echoes',
-    summary: 'Every power in the Reach has a private answer for the tone, and no two of them agree. Draw the lore out of three of them: a held breath, a subtraction, a remainder that updates. The contradiction is the evidence.',
+    summary: 'Every power in the Reach keeps its own answer for the tone, and no two of them match. Get three of them talking. Where their stories break against each other is where the truth is.',
     hint: 'Dock at faction stations and HAIL CAPTAIN. Ask about their lore.',
   },
   shards: {
     id: 'shards',
     title: 'III. Recover Precursor Shards',
-    summary: 'Forebear shards do not merely resonate — they play back. Three of them held together resolve the tone into an interval, and the recordings inside are addressed to whoever gets that far. Dig for xenocryst and darkmatter.',
+    summary: 'Forebear shards do more than hum near a drive — they play back. Three in one hold shift the tone into an interval, and the recordings inside were left for whoever managed to collect that many. Dig for xenocryst and darkmatter.',
     hint: 'Mine xenocryst or darkmatter deposits. Each carries a chance of yielding a shard.',
   },
   confront: {
     id: 'confront',
     title: 'IV. Confront the Source',
-    summary: 'Echoes, shards, bearing. What holds that orbit was built as a lock its makers could not pick from inside, and it has been waiting to be asked properly. Dock at the source and answer it.',
+    summary: 'Echoes, shards, bearing. Whatever holds that orbit was built as a lock its makers could not open from their side, and it has been waiting for someone to arrive carrying the key. Dock at the source.',
     hint: 'Dock at the signal source star to complete the arc.',
   },
   done: {
     id: 'done',
     title: 'V. Resonance Achieved',
-    summary: 'The keeper stood down, the shards dispersed, and the tone that underwrote every hyperspace voyage in recorded history has stopped. The Reach is quieter than it has ever been. Nobody yet agrees whether that is mercy.',
+    summary: 'The keeper stood down, the shards went dark, and the tone that ran under every hyperspace voyage on record has stopped. The Reach is quieter than anyone alive has heard it, and the arguments about what that cost are only starting.',
     hint: 'Continue exploring or start a new game.',
   },
 };
