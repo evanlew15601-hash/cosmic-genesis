@@ -8,6 +8,8 @@ import { useGame } from '../game/GameContext';
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed } from '../game/cargo';
 import { getManifestUsed } from '../game/jobs';
+import { APERTURE_ENTRY_RADIUS, apertureCycle, nearestAperture } from '../game/quasispace';
+import { pressureLabel } from '../game/war';
 
 export default function GameHUD() {
   const { state, actions } = useGame();
@@ -49,6 +51,14 @@ export default function GameHUD() {
   const isAdrift = player.fuel <= 0 && Math.hypot(ship.vx, ship.vy) < 5;
   const canBeacon = isAdrift && !state.distressBeaconCooldown;
   const canScavenge = state.nearbyDebris;
+
+  // Nearest quasispace aperture — prompt when in range and open.
+  const nearAp = nearestAperture(state.apertures, ship.x, ship.y);
+  const apCycle = nearAp ? apertureCycle(nearAp.aperture, state.tick) : null;
+  const apInRange = !!nearAp && nearAp.dist <= APERTURE_ENTRY_RADIUS;
+  const apCanEnter = apInRange && !!apCycle?.open && state.phase === 'galaxy';
+  const apNearby = !!nearAp && nearAp.dist < 90;
+  const latestWarEvent = state.war.events[0] ?? null;
 
   return (
     <div className="absolute inset-0 pointer-events-none z-10 flex flex-col">
@@ -161,6 +171,33 @@ export default function GameHUD() {
         </div>
       )}
 
+      {/* Aperture proximity / entry */}
+      {apNearby && !isAdrift && (
+        <div className="absolute top-28 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1">
+          {apCanEnter ? (
+            <button onClick={actions.enterAperture}
+              className="hud-panel rounded-sm px-3 py-1 pointer-events-auto font-display text-[9px] tracking-widest text-[hsl(165_80%_70%)] border-[hsl(165_70%_50%)]/40 hover:bg-[hsl(165_70%_50%)]/10 animate-pulse">
+              [X] ENTER APERTURE {nearAp!.aperture.code}
+            </button>
+          ) : (
+            <p className="font-mono text-[9px] text-[hsl(165_50%_65%)]/60">
+              ◍ {nearAp!.aperture.code} {apCycle?.open ? `open — ${Math.round(nearAp!.dist)} units off` : `shut — reopens in ${Math.ceil((apCycle?.ticksToFlip ?? 0) / 60)}s`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Reach timeline ticker */}
+      {latestWarEvent && (
+        <div className="absolute bottom-24 left-2 hud-panel rounded-sm px-2 py-1 pointer-events-auto max-w-[280px]">
+          <p className="font-mono text-[8px] text-muted-foreground/60">
+            REACH DISPATCH · SOURCE WATCH: {pressureLabel(state.war.sourcePressure)}
+          </p>
+          <p className="font-mono text-[9px] text-foreground/60 leading-snug">{latestWarEvent.text}</p>
+        </div>
+      )}
+
+
       {/* Selected star */}
       {selectedStar && (
         <div className="absolute bottom-12 right-2 w-48 hud-panel rounded-sm p-2 pointer-events-auto animate-warp-in">
@@ -196,7 +233,7 @@ export default function GameHUD() {
       {/* Controls */}
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2">
         <p className="font-mono text-[7px] text-muted-foreground/20 tracking-widest">
-          W THRUST • A/D STEER • E DOCK • F SCAVENGE • B BEACON • J QUESTS • CLICK STAR • DBL-CLICK COURSE
+          W THRUST • A/D STEER • E DOCK • X APERTURE • F SCAVENGE • B BEACON • J QUESTS • K CODEX • CLICK STAR
         </p>
       </div>
     </div>

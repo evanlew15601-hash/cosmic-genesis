@@ -14,6 +14,11 @@ import { ConversationState, getConversationTree, startConversationState } from '
 import { QuestState, createInitialQuestState, recordEcho, recordShard, deriveStage, rollShard } from './quest';
 import { getInitialUnlockedCodexIds, codexIdForFactionId } from './codex';
 import { BEAT_IDS, echoBeatId, getBeat, openingBeatIds, shardBeatId } from './narrative';
+import {
+  Aperture, TenderServiceId, TENDER_CHART_COST, TENDER_CHART_STARS, TENDER_FUEL_RATE,
+  TENDER_HULL_RATE, enterableAperture, generateApertures,
+} from './quasispace';
+import { WarState, createWarState, resolveWarTurn } from './war';
 import { SeededRandom } from '../engine/random';
 
 // Return a new Set with the given ids added. Used inline in reducers so the
@@ -37,7 +42,10 @@ function queueBeats(prev: readonly string[], seen: ReadonlySet<string>, ...ids: 
   return out;
 }
 
-export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'game_over' | 'epilogue';
+export type GamePhase = 'title' | 'galaxy' | 'docked' | 'encounter' | 'melee' | 'quasispace' | 'game_over' | 'epilogue';
+
+/** World-time spent crossing the Quiet Side. Isotope is free; the clock is not. */
+export const QUASI_TRANSIT_TICKS = 1200;
 
 export interface PlayerShip {
   fuel: number;
@@ -99,6 +107,11 @@ export interface GameState {
   // already performed this voyage.
   narrativeQueue: string[];
   narrativeSeen: Set<string>;
+  // Quasispace: the aperture network and which one we dropped through.
+  apertures: Aperture[];
+  activeApertureId: string | null;
+  // The Reach timeline — factions move whether or not the player is watching.
+  war: WarState;
 }
 
 const DEFAULT_SEED = 42;
@@ -162,6 +175,9 @@ function createInitialState(seed: number): GameState {
     showCodex: false,
     narrativeQueue: [],
     narrativeSeen: new Set<string>(),
+    apertures: generateApertures(stars, seed),
+    activeApertureId: null,
+    war: createWarState(),
   };
 }
 
@@ -833,6 +849,139 @@ export function useGameState() {
     setState(prev => ({ ...prev, showCodex: !prev.showCodex }));
   }, []);
 
+  // ---- Quasispace ---------------------------------------------------------
+
+  /** Fall through the open aperture the ship is sitting in. */
+  const enterAperture = useCallback(() => {
+    setState(prev => {
+      if (prev.phase !== 'galaxy') return prev;
+      const ap = enterableAperture(prev.apertures, prev.ship.x, prev.ship.y, prev.tick);
+      if (!ap) return prev;
+      return {
+        ...prev,
+        phase: 'quasispace' as GamePhase,
+        activeApertureId: ap.id,
+        ship: { ...cancelCourse(prev.ship), vx: 0, vy: 0, thrusting: false },
+        selectedStarId: null,
+        codexUnlocked: unlockCodex(prev.codexUnlocked, 'quasispace'),
+        narrativeQueue: queueBeats(prev.narrativeQueue, prev.narrativeSeen, BEAT_IDS.quasiFirstEntry),
+        log: [...prev.log.slice(-20), `◍ Aperture ${ap.code} is open. Dropped through to the Quiet Side. No drive burn.`],
+      };
+    });
+  }, []);
+
+  /** Surface again at any aperture whose host system is already charted. */
+  const surfaceAtAperture = useCallback((apertureId: string) => {
+    setState(prev => {
+      if (prev.phase !== 'quasispace') return prev;
+      const ap = prev.apertures.find(a => a.id === apertureId);
+      if (!ap) return prev;
+      const host = prev.stars.find(s => s.id === ap.nearStarId);
+      return {
+        ...prev,
+        phase: 'galaxy' as GamePhase,
+        tick: prev.tick + QUASI_TRANSIT_TICKS,
+        activeApertureId: null,
+        ship: {
+          ...cancelCourse(prev.ship),
+          x: ap.x, y: ap.y, vx: 0, vy: 0, thrusting: false, dockedAtStarId: null,
+        },
+        log: [...prev.log.slice(-20),
+          `◍ Surfaced at ${ap.code}${host ? `, off ${host.name}` : ''}. Isotope unspent; the calendar disagrees.`],
+      };
+    });
+  }, []);
+
+  /** Buy something off the Quiet Side's one resident. */
+  const useTenderService = useCallback((id: TenderServiceId) => {
+    setState(prev => {
+      if (prev.phase !== 'quasispace') return prev;
+      const mods = getModuleEffect(prev.player.modules);
+      const maxFuel = prev.player.maxFuel + (mods.fuelBonus ?? 0);
+      const maxHull = prev.player.maxHull + (mods.hullBonus ?? 0);
+
+      if (id === 'isotope') {
+        const want = Math.floor(maxFuel - prev.player.fuel);
+        if (want <= 0) return { ...prev, log: [...prev.log.slice(-20), 'Tender: "Your tank is full. I am not a hobby."'] };
+        const affordable = Math.min(want, Math.floor(prev.player.credits / TENDER_FUEL_RATE));
+        if (affordable <= 0) return { ...prev, log: [...prev.log.slice(-20), 'Tender: "Come back with credits."'] };
+        const cost = affordable * TENDER_FUEL_RATE;
+        return {
+          ...prev,
+          player: { ...prev.player, fuel: prev.player.fuel + affordable, credits: prev.player.credits - cost },
+          log: [...prev.log.slice(-20), `◍ Condensed ${affordable} isotope off the carrier floor. -${cost} CR.`],
+        };
+      }
+
+      if (id === 'plating') {
+        const want = Math.floor(maxHull - prev.player.hull);
+        if (want <= 0) return { ...prev, log: [...prev.log.slice(-20), 'Tender: "Nothing wrong with your plating. Enjoy that."'] };
+        const affordable = Math.min(want, Math.floor(prev.player.credits / TENDER_HULL_RATE));
+        if (affordable <= 0) return { ...prev, log: [...prev.log.slice(-20), 'Tender: "The press does not run on goodwill."'] };
+        const cost = affordable * TENDER_HULL_RATE;
+        return {
+          ...prev,
+          player: { ...prev.player, hull: prev.player.hull + affordable, credits: prev.player.credits - cost },
+          log: [...prev.log.slice(-20), `◍ Hull re-laid: +${affordable}. -${cost} CR. It does not match your paint.`],
+        };
+      }
+
+      if (id === 'charts') {
+        if (prev.player.credits < TENDER_CHART_COST) {
+          return { ...prev, log: [...prev.log.slice(-20), `Tender: "Packet is ${TENDER_CHART_COST}. I do not haggle down here."`] };
+        }
+        const unexplored = prev.stars.filter(s => !s.explored);
+        if (unexplored.length === 0) {
+          return { ...prev, log: [...prev.log.slice(-20), 'Tender: "You have charted everything. There is nothing here you don\'t own."'] };
+        }
+        const ap = prev.activeApertureId ? prev.apertures.find(a => a.id === prev.activeApertureId) : null;
+        const ox = ap?.x ?? prev.ship.x;
+        const oy = ap?.y ?? prev.ship.y;
+        const picks = [...unexplored]
+          .sort((a, b) => Math.hypot(a.x - ox, a.y - oy) - Math.hypot(b.x - ox, b.y - oy))
+          .slice(0, TENDER_CHART_STARS);
+        const pickIds = new Set(picks.map(s => s.id));
+        const stars = prev.stars.map(s => (pickIds.has(s.id) ? { ...s, explored: true } : s));
+        const starsExplored = prev.player.starsExplored + picks.length;
+
+        let objective = prev.objective;
+        let narrativeQueue = prev.narrativeQueue;
+        let codexUnlocked = prev.codexUnlocked;
+        const extraLog: string[] = [];
+        if (!objective.revealed && starsExplored >= objective.starsNeeded) {
+          objective = { ...objective, revealed: true };
+          codexUnlocked = unlockCodex(codexUnlocked, 'arc_signal_source', 'null_reefs');
+          narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.triangulated);
+          const targetStar = stars.find(s => s.id === objective.targetStarId);
+          if (targetStar) extraLog.push(`▶ SIGNAL TRIANGULATED: ${targetStar.name}.`);
+        }
+
+        return {
+          ...prev,
+          stars,
+          objective,
+          narrativeQueue,
+          codexUnlocked,
+          player: {
+            ...prev.player,
+            credits: prev.player.credits - TENDER_CHART_COST,
+            starsExplored,
+          },
+          log: [...prev.log.slice(-20),
+            `◍ Survey packet: ${picks.map(s => s.name).join(', ')} charted. -${TENDER_CHART_COST} CR.`,
+            ...extraLog],
+        };
+      }
+
+      // 'account' — the Tender explains the Quiet Side. Free, once.
+      return {
+        ...prev,
+        codexUnlocked: unlockCodex(prev.codexUnlocked, 'the_tender', 'quasispace'),
+        narrativeQueue: queueBeats(prev.narrativeQueue, prev.narrativeSeen, BEAT_IDS.tenderAccount),
+      };
+    });
+  }, []);
+
   const newGame = useCallback((seed?: number) => {
     const s = seed ?? Math.floor(Math.random() * 999999);
     rngRef.current = new SeededRandom(s + 7777);
@@ -936,12 +1085,13 @@ export function useGameState() {
       if (e.key.toLowerCase() === 'f') scavengeDebris();
       if (e.key.toLowerCase() === 'j') toggleQuestLog();
       if (e.key.toLowerCase() === 'k') toggleCodex();
+      if (e.key.toLowerCase() === 'x') enterAperture();
     };
     const onKeyUp = (e: KeyboardEvent) => { keysRef.current.delete(e.key.toLowerCase()); };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     return () => { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); };
-  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog, toggleCodex]);
+  }, [cancelAutopilot, dockAtNearestStar, sendDistressBeacon, scavengeDebris, toggleQuestLog, toggleCodex, enterAperture]);
 
   // Game loop
   useEffect(() => {
@@ -1063,7 +1213,23 @@ export function useGameState() {
           narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.reef);
         }
 
-        const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
+        // The Reach takes a turn. Borders move, dispatches arrive, and once the
+        // bearing to the source is public the powers start racing you for it.
+        let war = prev.war;
+        let newFactions = prev.factions;
+        if (newTick >= war.nextTurnTick) {
+          const turn = resolveWarTurn(war, newStars, newFactions, rngRef.current, newTick, {
+            sourceRevealed: newObjective.revealed,
+            sourceStarId: newObjective.targetStarId,
+          });
+          newStars = turn.stars;
+          newFactions = turn.factions;
+          war = turn.war;
+          if (turn.logLines.length > 0) newLog = [...newLog.slice(-20), ...turn.logLines];
+          codexUnlocked = unlockCodex(codexUnlocked, 'reach_war');
+        }
+
+        const encounter = checkForEncounter(newShip, newStars, newFactions, rngRef.current, newTick, lastEncounterTick);
         if (encounter) lastEncounterTick = newTick;
 
         if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
@@ -1076,6 +1242,8 @@ export function useGameState() {
           ...prev,
           ship: newShip,
           stars: newStars,
+          factions: newFactions,
+          war,
           nearestStarId: nearestId,
           player: { ...prev.player, fuel: newFuel, starsExplored },
           objective: newObjective,
@@ -1089,7 +1257,6 @@ export function useGameState() {
           nearbyDebris,
           codexUnlocked,
           narrativeQueue,
-
         };
       });
 
@@ -1154,6 +1321,7 @@ export function useGameState() {
     toggleCodex,
     advanceNarrative,
     replayBeat,
+    enterAperture, surfaceAtAperture, useTenderService,
     newGame,
   };
 }

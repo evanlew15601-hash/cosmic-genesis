@@ -1,0 +1,182 @@
+// Quasispace — the second travel layer.
+//
+// Original design, legally distinct from Star Control / Ur-Quan Masters. The
+// structural idea (a parallel layer entered through periodically-open portals,
+// with a resident who trades services) is a genre convention; none of the
+// names, characters, geography or writing here derive from that IP.
+//
+// In the Reach, the carrier tone occasionally thins into a standing hole — an
+// "aperture". Apertures sit a short distance off certain stars and cycle on a
+// fixed period: open for a window, shut for a longer one. Fly into an open
+// aperture and you drop through onto the Quiet Side, where the tone is a floor
+// rather than a background hum, distance means nothing, and one resident is
+// willing to do business.
+//
+// Mechanically: entering is free, and exiting drops you at ANY aperture whose
+// host star you have already surveyed. That makes the network a genuine
+// shortcut across the map, paid for in time rather than isotope — and time is
+// the currency the faction war spends (see war.ts).
+
+import { SeededRandom } from '../engine/random';
+import { StarSystem } from './galaxy';
+
+export interface Aperture {
+  id: string;
+  /** Short designation shown on the map, e.g. "AP-3". */
+  code: string;
+  /** Star the aperture holds station near. */
+  nearStarId: string;
+  x: number;
+  y: number;
+  /** Full cycle length in ticks. */
+  period: number;
+  /** Ticks per cycle the aperture is open. */
+  openFor: number;
+  /** Phase offset so apertures don't breathe in unison. */
+  offset: number;
+}
+
+/** How close the ship must be to fall through an open aperture. */
+export const APERTURE_ENTRY_RADIUS = 26;
+
+/** Number of apertures seeded per galaxy. */
+const APERTURE_COUNT = 7;
+
+export interface ApertureCycle {
+  open: boolean;
+  /** 0..1 through the current open window (0 when shut). */
+  openProgress: number;
+  /** Ticks until the state flips. */
+  ticksToFlip: number;
+}
+
+export function apertureCycle(a: Aperture, tick: number): ApertureCycle {
+  const t = ((tick + a.offset) % a.period + a.period) % a.period;
+  if (t < a.openFor) {
+    return { open: true, openProgress: t / a.openFor, ticksToFlip: a.openFor - t };
+  }
+  return { open: false, openProgress: 0, ticksToFlip: a.period - t };
+}
+
+/**
+ * Seed apertures near stars spread across the map. Deterministic for a seed so
+ * the network is a stable feature of the galaxy, not a per-session surprise.
+ */
+export function generateApertures(stars: StarSystem[], seed: number): Aperture[] {
+  const rng = new SeededRandom(seed + 4242);
+  const apertures: Aperture[] = [];
+  const pool = [...stars];
+  const MIN_SEPARATION = 200;
+
+  for (let attempts = 0; apertures.length < APERTURE_COUNT && attempts < stars.length * 4; attempts++) {
+    const host = rng.pick(pool);
+    if (!host) break;
+    if (apertures.some(a => a.nearStarId === host.id)) continue;
+    if (apertures.some(a => Math.hypot(a.x - host.x, a.y - host.y) < MIN_SEPARATION)) continue;
+
+    const angle = rng.range(0, Math.PI * 2);
+    const dist = rng.range(34, 52);
+    const x = Math.max(20, Math.min(980, host.x + Math.cos(angle) * dist));
+    const y = Math.max(20, Math.min(980, host.y + Math.sin(angle) * dist));
+
+    const period = Math.round(rng.range(1500, 2600));
+    apertures.push({
+      id: `aperture-${apertures.length}`,
+      code: `AP-${apertures.length + 1}`,
+      nearStarId: host.id,
+      x,
+      y,
+      period,
+      openFor: Math.round(period * rng.range(0.28, 0.4)),
+      offset: Math.round(rng.range(0, period)),
+    });
+  }
+
+  return apertures;
+}
+
+export function nearestAperture(
+  apertures: Aperture[],
+  x: number,
+  y: number,
+): { aperture: Aperture; dist: number } | null {
+  let best: { aperture: Aperture; dist: number } | null = null;
+  for (const a of apertures) {
+    const d = Math.hypot(a.x - x, a.y - y);
+    if (!best || d < best.dist) best = { aperture: a, dist: d };
+  }
+  return best;
+}
+
+/** The aperture the ship can currently fall through, if any. */
+export function enterableAperture(
+  apertures: Aperture[],
+  x: number,
+  y: number,
+  tick: number,
+): Aperture | null {
+  const near = nearestAperture(apertures, x, y);
+  if (!near || near.dist > APERTURE_ENTRY_RADIUS) return null;
+  return apertureCycle(near.aperture, tick).open ? near.aperture : null;
+}
+
+/** Apertures you may surface at: the host star has to be on your charts. */
+export function knownExits(apertures: Aperture[], stars: StarSystem[]): Aperture[] {
+  const explored = new Set(stars.filter(s => s.explored).map(s => s.id));
+  return apertures.filter(a => explored.has(a.nearStarId));
+}
+
+// ---------------------------------------------------------------------------
+// The Tender — the Quiet Side's one resident trader.
+// ---------------------------------------------------------------------------
+
+export type TenderServiceId = 'isotope' | 'plating' | 'charts' | 'account';
+
+export interface TenderService {
+  id: TenderServiceId;
+  name: string;
+  /** Line the Tender says when offering it. */
+  pitch: string;
+  /** Cost in credits. 0 = free. Per-unit services price at use time. */
+  cost: number;
+  unit?: string;
+}
+
+/** Credits per unit of isotope drawn straight off the carrier. */
+export const TENDER_FUEL_RATE = 3;
+/** Credits per point of hull re-laid. */
+export const TENDER_HULL_RATE = 4;
+/** Flat fee for a survey packet. */
+export const TENDER_CHART_COST = 240;
+/** Stars a survey packet fills in. */
+export const TENDER_CHART_STARS = 2;
+
+export const TENDER_SERVICES: TenderService[] = [
+  {
+    id: 'isotope',
+    name: 'Draw isotope off the floor',
+    pitch: 'The carrier is thick down here. I can condense heavy isotope out of it faster than a refinery and I do not have overheads. Bring a tank.',
+    cost: TENDER_FUEL_RATE,
+    unit: 'CR / unit',
+  },
+  {
+    id: 'plating',
+    name: 'Re-lay hull plating',
+    pitch: 'Your plating is stressed. I keep a press. It is not cosmetic work and it will not match your paint.',
+    cost: TENDER_HULL_RATE,
+    unit: 'CR / point',
+  },
+  {
+    id: 'charts',
+    name: 'Buy a survey packet',
+    pitch: 'Other captains come through and leave their scans behind, sometimes on purpose. I sell what accumulates. Two systems, filled in, no warranty on the politics.',
+    cost: TENDER_CHART_COST,
+    unit: 'CR',
+  },
+  {
+    id: 'account',
+    name: 'Ask what this place is',
+    pitch: 'Everyone asks eventually. Sit down. It costs nothing and you will not enjoy it.',
+    cost: 0,
+  },
+];

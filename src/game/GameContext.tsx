@@ -6,6 +6,7 @@ import { GameState, useGameState } from './state';
 import { CrewRole } from './crew';
 import { MineralType } from './planets';
 import { MeleeResult } from './melee';
+import { TenderServiceId } from './quasispace';
 
 interface GameActions {
   setPhase: (phase: GameState['phase']) => void;
@@ -38,6 +39,9 @@ interface GameActions {
   toggleCodex: () => void;
   advanceNarrative: () => void;
   replayBeat: (id: string) => void;
+  enterAperture: () => void;
+  surfaceAtAperture: (apertureId: string) => void;
+  useTenderService: (id: TenderServiceId) => void;
   newGame: (seed?: number) => void;
 }
 
@@ -63,6 +67,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     toggleCodex,
     advanceNarrative,
     replayBeat,
+    enterAperture, surfaceAtAperture, useTenderService,
     newGame,
   } = useGameState();
 
@@ -83,6 +88,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         toggleCodex,
         advanceNarrative,
         replayBeat,
+        enterAperture, surfaceAtAperture, useTenderService,
         newGame,
       },
     }}>
