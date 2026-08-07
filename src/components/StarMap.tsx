@@ -321,7 +321,7 @@ export default function StarMap() {
 
     animRef.current = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(animRef.current); window.removeEventListener('resize', resize); };
-  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, jobsByDest, jobHoverDestId]);
+  }, [stars, factions, camera, selectedStarId, hovered, ship, worldToScreen, objective, playerFuel, jobsByDest, jobHoverDestId, apertures, tick]);
 
   // Mouse handlers
   const getJobTargetAtCanvasPoint = useCallback((mx: number, my: number, canvas: HTMLCanvasElement) => {

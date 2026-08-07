@@ -8,6 +8,8 @@ import { useGame } from '../game/GameContext';
 import { getModuleEffect } from '../game/crew';
 import { getCargoUsed } from '../game/cargo';
 import { getManifestUsed } from '../game/jobs';
+import { APERTURE_ENTRY_RADIUS, apertureCycle, nearestAperture } from '../game/quasispace';
+import { pressureLabel } from '../game/war';
 
 export default function GameHUD() {
   const { state, actions } = useGame();
