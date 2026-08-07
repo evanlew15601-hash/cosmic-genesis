@@ -9,10 +9,11 @@ import { getModuleEffect } from '../game/crew';
 import { getManifestUsed } from '../game/jobs';
 import Star3D from './three/Star3D';
 import StarMapScene3D from './three/StarMapScene3D';
+import { APERTURE_ENTRY_RADIUS, apertureCycle } from '../game/quasispace';
 
 export default function StarMap() {
   const { state, actions } = useGame();
-  const { stars, factions, ship, selectedStarId, objective, player } = state;
+  const { stars, factions, ship, selectedStarId, objective, player, apertures, tick } = state;
   const playerFuel = player.fuel;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
