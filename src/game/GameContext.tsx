@@ -67,6 +67,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     toggleCodex,
     advanceNarrative,
     replayBeat,
+    enterAperture, surfaceAtAperture, useTenderService,
     newGame,
   } = useGameState();
 
@@ -87,6 +88,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         toggleCodex,
         advanceNarrative,
         replayBeat,
+        enterAperture, surfaceAtAperture, useTenderService,
         newGame,
       },
     }}>
