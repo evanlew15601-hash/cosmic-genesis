@@ -189,7 +189,54 @@ export default function StarMap() {
         }
       }
 
-      // Active job destination markers — faction-colored diamonds + labels
+      // Quasispace apertures — a breathing ring off certain stars. Bright and
+      // rotating while open, a dim dashed outline while shut.
+      for (const ap of apertures) {
+        const { sx, sy } = worldToScreen(ap.x, ap.y, canvas);
+        if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
+        const cyc = apertureCycle(ap, tick);
+        const ringR = Math.max(9, APERTURE_ENTRY_RADIUS * camera.zoom * 0.55);
+        const spin = Date.now() * 0.0011;
+
+        if (cyc.open) {
+          const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, ringR * 1.8);
+          grad.addColorStop(0, 'rgba(120,255,220,0.10)');
+          grad.addColorStop(1, 'transparent');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(sx, sy, ringR * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          for (let arc = 0; arc < 3; arc++) {
+            const a0 = spin * (arc % 2 === 0 ? 1 : -1) + (arc * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = `rgba(140,255,225,${0.75 - arc * 0.18})`;
+            ctx.arc(sx, sy, ringR - arc * 2.5, a0, a0 + Math.PI * 1.1);
+            ctx.stroke();
+          }
+          ctx.font = "9px 'Share Tech Mono'";
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(140,255,225,0.9)';
+          ctx.fillText(`◍ ${ap.code} OPEN`, sx, sy - ringR - 6);
+        } else {
+          ctx.setLineDash([2, 4]);
+          ctx.beginPath();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(120,200,190,0.22)';
+          ctx.arc(sx, sy, ringR * 0.8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          if (camera.zoom > 1.4) {
+            ctx.font = "8px 'Share Tech Mono'";
+            ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(120,200,190,0.35)';
+            ctx.fillText(`${ap.code} ${Math.ceil(cyc.ticksToFlip / 60)}s`, sx, sy - ringR - 4);
+          }
+        }
+      }
+
+
       for (const [destId, jobs] of jobsByDest) {
         const dest = stars.find(s => s.id === destId);
         if (!dest) continue;
