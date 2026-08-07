@@ -305,6 +305,38 @@ const INTERLUDES: Record<string, NarrativeBeat> = {
 };
 
 // ---------------------------------------------------------------------------
+// Quasispace — the Quiet Side. Dropping through an aperture the first time, and
+// the Tender's account of what the place actually is.
+// ---------------------------------------------------------------------------
+
+const QUASI: Record<string, NarrativeBeat> = {
+  first_entry: beat({
+    id: 'quasi_first_entry',
+    kind: 'chord',
+    title: 'THROUGH THE HOLE',
+    lines: [
+      'The aperture doesn\'t open so much as stop being closed. The hull goes through with no shear, no fold shock, nothing your instruments are willing to call a transition.',
+      'On the other side the tone is underneath you. Not around — underneath, like standing on a drumhead somebody is bowing. The stars read as smears at no particular distance and the navigation array declines to guess.',
+      'Voss checks the isotope gauge three times because it has stopped moving. "We\'re not burning anything. We\'re also not nowhere. Pick one."',
+    ],
+    dismiss: 'LOOK AROUND',
+    codexUnlock: ['quasispace'],
+  }),
+  tender_account: beat({
+    id: 'quasi_tender_account',
+    kind: 'transmission',
+    title: 'THE TENDER\'S ACCOUNT',
+    speaker: 'The Tender — Quiet Side, no registry, no faction',
+    lines: [
+      '"This isn\'t a place. It\'s a maintenance gap. Your people build access ways into a hull so somebody can get at the plumbing later — that\'s what you\'re parked in. Someone left it open."',
+      '"The floor you\'re hearing is the same tone you get in your teeth out there, only you\'re standing on the working side of it. Which should tell you the tone is a structure and not a broadcast."',
+      '"Who am I? Someone who came through and found the return trip less interesting than the shop. Three captains a season, less every year. When you finish whatever you\'re doing at the source, this gap will either shut or it won\'t, and I\'d rather not know in advance."',
+    ],
+    codexUnlock: ['the_tender', 'quasispace'],
+  }),
+};
+
+// ---------------------------------------------------------------------------
 
 const ALL: NarrativeBeat[] = [
   ...PROLOGUE,
@@ -316,6 +348,7 @@ const ALL: NarrativeBeat[] = [
   CONFRONT_READY,
   WARDEN_APPROACH,
   ...Object.values(INTERLUDES),
+  ...Object.values(QUASI),
 ];
 
 
@@ -352,7 +385,10 @@ export const BEAT_IDS = {
   halfway: INTERLUDES.halfway.id,
   reef: INTERLUDES.reef.id,
   adrift: INTERLUDES.adrift.id,
+  quasiFirstEntry: QUASI.first_entry.id,
+  tenderAccount: QUASI.tender_account.id,
 } as const;
+
 
 
 /** Glyph pool used by the overlay to garble undecoded memory text. */

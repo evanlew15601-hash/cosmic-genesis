@@ -181,6 +181,42 @@ export const CODEX_ENTRIES: CodexEntry[] = [
       'The chord passes. The memory of it, most captains report, does not.',
     ],
   },
+  {
+    id: 'quasispace',
+    category: 'phenomena',
+    title: 'Apertures & the Quiet Side',
+    subtitle: 'The second layer',
+    initial: true,
+    body: [
+      'At roughly a dozen points in the Reach the hyperspace carrier fails to close properly. These apertures hold station near particular stars and cycle on a fixed period — open for a window, shut for longer — and any hull that crosses one while it is open drops through onto what spacers call the Quiet Side.',
+      'Down there the tone is beneath the deck instead of behind the ears, distance stops behaving, and drives burn nothing at all. Surface again at any aperture whose host system you have already charted. Freight houses use the network constantly and price it as a trade secret.',
+      'The Accord\'s position is that apertures are service hatches left in a structure nobody has finished identifying. The Sovereignty\'s position is that this is not a shipping concern.',
+    ],
+  },
+  {
+    id: 'the_tender',
+    category: 'phenomena',
+    title: 'The Tender',
+    subtitle: 'Quiet Side resident',
+    body: [
+      'One person keeps a shop on the Quiet Side. No registry, no faction, no stated species, and a press for re-laying hull plating that predates every yard in the Reach. They condense heavy isotope directly out of the carrier floor and sell it cheaper than any port, which the Sovereignty has repeatedly and unsuccessfully tried to make illegal.',
+      'They describe the Quiet Side as a maintenance gap — access left in the structure of folded space so that whoever built it could reach the works. They do not claim to know who left it open, and they are noticeably uninterested in guessing.',
+      'They also mention, without pressing the point, that traffic through the apertures thins every season.',
+    ],
+  },
+  {
+    id: 'reach_war',
+    category: 'universe',
+    title: 'The Border Turns',
+    subtitle: 'Why the map keeps changing',
+    initial: true,
+    body: [
+      'The four powers of the Reach are not at war in any sense a court would recognise, and they have not stopped moving on each other for two centuries. A claim buoy goes up on an unheld system. A tariff office changes hands overnight. Occasionally a push gets held and both sides file it as a scheduled exercise.',
+      'For a charter captain this is weather, not politics: the flag over a port determines your docking fees, who buys your cargo, and whether your manifest is legal on arrival. Systems you charted under one colour will not necessarily be that colour when you come back.',
+      'Nobody in the Reach expects this to resolve. They expect it to continue, at the current rate, until something changes the subject.',
+    ],
+  },
+
 
   {
     id: 'keepers_instruction',
