@@ -6,6 +6,7 @@ import { GameState, useGameState } from './state';
 import { CrewRole } from './crew';
 import { MineralType } from './planets';
 import { MeleeResult } from './melee';
+import { TenderServiceId } from './quasispace';
 
 interface GameActions {
   setPhase: (phase: GameState['phase']) => void;
