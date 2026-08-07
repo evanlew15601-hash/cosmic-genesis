@@ -236,7 +236,7 @@ export default function StarMap() {
         }
       }
 
-
+      // Active job destination markers — faction-colored diamonds + labels
       for (const [destId, jobs] of jobsByDest) {
         const dest = stars.find(s => s.id === destId);
         if (!dest) continue;
