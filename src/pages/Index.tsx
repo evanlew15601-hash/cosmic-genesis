@@ -14,6 +14,7 @@ import ConversationOverlay from '../components/ConversationOverlay';
 import QuestLogOverlay from '../components/QuestLogOverlay';
 import CodexOverlay from '../components/CodexOverlay';
 import TransmissionOverlay from '../components/TransmissionOverlay';
+import QuasispaceOverlay from '../components/QuasispaceOverlay';
 import GalaxyBackground from '../components/three/GalaxyBackground';
 import EndingOverlay from '../components/EndingOverlay';
 
@@ -51,6 +52,7 @@ function GameView() {
         </>
       )}
       {state.phase === 'encounter' && state.encounter && <EncounterOverlay />}
+      {state.phase === 'quasispace' && <QuasispaceOverlay />}
       {state.phase === 'melee' && state.melee && <MeleeArena />}
       {state.conversation && <ConversationOverlay />}
       <QuestLogOverlay />
