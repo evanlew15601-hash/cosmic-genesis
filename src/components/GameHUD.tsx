@@ -52,6 +52,14 @@ export default function GameHUD() {
   const canBeacon = isAdrift && !state.distressBeaconCooldown;
   const canScavenge = state.nearbyDebris;
 
+  // Nearest quasispace aperture — prompt when in range and open.
+  const nearAp = nearestAperture(state.apertures, ship.x, ship.y);
+  const apCycle = nearAp ? apertureCycle(nearAp.aperture, state.tick) : null;
+  const apInRange = !!nearAp && nearAp.dist <= APERTURE_ENTRY_RADIUS;
+  const apCanEnter = apInRange && !!apCycle?.open && state.phase === 'galaxy';
+  const apNearby = !!nearAp && nearAp.dist < 90;
+  const latestWarEvent = state.war.events[0] ?? null;
+
   return (
     <div className="absolute inset-0 pointer-events-none z-10 flex flex-col">
       {/* Top bar */}
