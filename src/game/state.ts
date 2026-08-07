@@ -1321,6 +1321,7 @@ export function useGameState() {
     toggleCodex,
     advanceNarrative,
     replayBeat,
+    enterAperture, surfaceAtAperture, useTenderService,
     newGame,
   };
 }
