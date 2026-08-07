@@ -1213,7 +1213,23 @@ export function useGameState() {
           narrativeQueue = queueBeats(narrativeQueue, prev.narrativeSeen, BEAT_IDS.reef);
         }
 
-        const encounter = checkForEncounter(newShip, newStars, prev.factions, rngRef.current, newTick, lastEncounterTick);
+        // The Reach takes a turn. Borders move, dispatches arrive, and once the
+        // bearing to the source is public the powers start racing you for it.
+        let war = prev.war;
+        let newFactions = prev.factions;
+        if (newTick >= war.nextTurnTick) {
+          const turn = resolveWarTurn(war, newStars, newFactions, rngRef.current, newTick, {
+            sourceRevealed: newObjective.revealed,
+            sourceStarId: newObjective.targetStarId,
+          });
+          newStars = turn.stars;
+          newFactions = turn.factions;
+          war = turn.war;
+          if (turn.logLines.length > 0) newLog = [...newLog.slice(-20), ...turn.logLines];
+          codexUnlocked = unlockCodex(codexUnlocked, 'reach_war');
+        }
+
+        const encounter = checkForEncounter(newShip, newStars, newFactions, rngRef.current, newTick, lastEncounterTick);
         if (encounter) lastEncounterTick = newTick;
 
         if (newFuel < 15 && newFuel > 0 && prev.player.fuel >= 15) newLog = [...newLog.slice(-20), '⚠ FUEL LOW.'];
@@ -1226,6 +1242,8 @@ export function useGameState() {
           ...prev,
           ship: newShip,
           stars: newStars,
+          factions: newFactions,
+          war,
           nearestStarId: nearestId,
           player: { ...prev.player, fuel: newFuel, starsExplored },
           objective: newObjective,
@@ -1239,7 +1257,6 @@ export function useGameState() {
           nearbyDebris,
           codexUnlocked,
           narrativeQueue,
-
         };
       });
 
