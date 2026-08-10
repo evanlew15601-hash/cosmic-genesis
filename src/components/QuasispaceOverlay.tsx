@@ -129,6 +129,30 @@ export default function QuasispaceOverlay() {
           </p>
         </header>
 
+        {/* Why you came down here — current objective, restated for this layer. */}
+        <section className="hud-panel rounded-sm px-3 py-2 mb-4 border-accent/30">
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+            <p className="font-display text-[10px] tracking-widest text-accent">
+              CURRENT OBJECTIVE · {stageInfo.title.toUpperCase()}
+            </p>
+            {bestExit && (
+              <button
+                onClick={() => actions.surfaceAtAperture(bestExit.aperture.id)}
+                className="font-display text-[9px] tracking-widest px-2 py-0.5 border border-accent/50 text-accent hover:bg-accent/10 transition-colors"
+              >
+                SURFACE AT {bestExit.aperture.code} ▸
+              </button>
+            )}
+          </div>
+          <p className="font-mono text-[9px] text-foreground/50 mt-1 max-w-2xl leading-relaxed">{stageInfo.hint}</p>
+          {bestExit?.guidance.note && (
+            <p className="font-mono text-[9px] text-accent/70 mt-1">
+              Best exit: {bestExit.aperture.code} — {bestExit.guidance.note}
+            </p>
+          )}
+        </section>
+
+
         <div className="grid md:grid-cols-2 gap-4 flex-1 min-h-0">
           {/* Exits */}
           <section className="hud-panel rounded-sm p-3">
