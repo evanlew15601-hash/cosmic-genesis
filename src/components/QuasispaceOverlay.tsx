@@ -141,15 +141,20 @@ export default function QuasispaceOverlay() {
                   No charted host systems. Surface where you came in and go survey something.
                 </p>
               )}
-              {exits.map(a => {
+              {ranked.map(({ aperture: a, guidance }) => {
                 const host = stars.find(s => s.id === a.nearStarId);
                 const faction = host?.factionId ? factions.find(f => f.id === host.factionId) : null;
                 const isEntry = a.id === activeApertureId;
+                const isBest = bestExit?.aperture.id === a.id;
                 return (
                   <button
                     key={a.id}
                     onClick={() => actions.surfaceAtAperture(a.id)}
-                    className="w-full text-left border border-primary/20 hover:border-primary/60 hover:bg-primary/5 transition-colors px-2 py-1.5"
+                    className={`w-full text-left border transition-colors px-2 py-1.5 ${
+                      isBest
+                        ? 'border-accent/60 bg-accent/5 hover:bg-accent/10'
+                        : 'border-primary/20 hover:border-primary/60 hover:bg-primary/5'
+                    }`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-[10px] tracking-widest text-primary">
@@ -159,6 +164,14 @@ export default function QuasispaceOverlay() {
                         {host?.name ?? 'uncharted'}
                       </span>
                     </div>
+                    {guidance.badge && (
+                      <p className={`font-display text-[9px] tracking-widest mt-0.5 ${PURPOSE_COLOR[guidance.purpose]}`}>
+                        ▸ {guidance.badge}
+                      </p>
+                    )}
+                    {guidance.note && (
+                      <p className="font-mono text-[9px] text-foreground/45 leading-relaxed">{guidance.note}</p>
+                    )}
                     <p className="font-mono text-[9px] text-foreground/40">
                       {faction ? (
                         <span style={{ color: `hsl(${faction.color})` }}>{faction.name}</span>
@@ -170,6 +183,7 @@ export default function QuasispaceOverlay() {
                   </button>
                 );
               })}
+
             </div>
             <p className="font-mono text-[8px] text-muted-foreground/40 mt-2">
               Each crossing burns roughly {Math.round(QUASI_TRANSIT_TICKS / 60)}s of world time.
