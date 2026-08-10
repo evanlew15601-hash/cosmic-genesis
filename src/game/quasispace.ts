@@ -180,3 +180,104 @@ export const TENDER_SERVICES: TenderService[] = [
     cost: 0,
   },
 ];
+
+// ---------------------------------------------------------------------------
+// Quest routing — tell the player what each surface point is FOR.
+//
+// The Quiet Side is a shortcut, but a shortcut is useless if you don't know
+// which end of it advances the arc. These helpers tag each known exit with the
+// objective it serves, so surfacing is a decision rather than a guess.
+// ---------------------------------------------------------------------------
+
+export type ExitPurpose = 'source' | 'echo' | 'dig' | 'frontier' | 'none';
+
+export interface ExitGuidance {
+  apertureId: string;
+  purpose: ExitPurpose;
+  /** Short badge for the row, e.g. "SOURCE BEARING". */
+  badge: string | null;
+  /** One line of plain instruction. */
+  note: string | null;
+  /** Higher sorts first. */
+  priority: number;
+}
+
+const PURPOSE_BADGE: Record<Exclude<ExitPurpose, 'none'>, string> = {
+  source: 'SOURCE BEARING',
+  echo: 'ECHO UNTAKEN',
+  dig: 'DEPOSITS',
+  frontier: 'FRONTIER',
+};
+
+export interface ExitGuidanceInput {
+  stage: string;
+  echoFactionIds: string[];
+  /** Signal source star, when the bearing has been triangulated. */
+  sourceStarId: string | null;
+  stars: StarSystem[];
+  factions: { id: string; name: string }[];
+}
+
+/** Uncharted systems reachable in a short hop from the aperture's host star. */
+const FRONTIER_RADIUS = 220;
+
+export function exitGuidance(aperture: Aperture, input: ExitGuidanceInput): ExitGuidance {
+  const { stars, factions, echoFactionIds, sourceStarId, stage } = input;
+  const host = stars.find(s => s.id === aperture.nearStarId) ?? null;
+  const base = { apertureId: aperture.id, purpose: 'none' as ExitPurpose, badge: null, note: null, priority: 0 };
+  if (!host) return base;
+
+  // 1. The source itself — always the top read once the bearing is public.
+  if (sourceStarId) {
+    const target = stars.find(s => s.id === sourceStarId);
+    if (target) {
+      const d = Math.round(Math.hypot(target.x - aperture.x, target.y - aperture.y));
+      if (host.id === target.id) {
+        return { ...base, purpose: 'source', badge: PURPOSE_BADGE.source,
+          note: `The source is this system. Surface and dock at ${target.name}.`, priority: 100 };
+      }
+      if (d < 320) {
+        return { ...base, purpose: 'source', badge: PURPOSE_BADGE.source,
+          note: `${d} units off the source bearing — closest run to ${target.name}.`,
+          priority: stage === 'confront' ? 90 : 60 };
+      }
+    }
+  }
+
+  // 2. A power you haven't got an echo out of yet.
+  if (host.factionId && !echoFactionIds.includes(host.factionId)) {
+    const f = factions.find(x => x.id === host.factionId);
+    return { ...base, purpose: 'echo', badge: PURPOSE_BADGE.echo,
+      note: `Dock and hail ${f?.name ?? 'the local power'} — their echo is still unrecorded.`,
+      priority: stage === 'echoes' ? 80 : 40 };
+  }
+
+  // 3. Somewhere worth digging for shards.
+  if (host.resources >= 0.55) {
+    return { ...base, purpose: 'dig', badge: PURPOSE_BADGE.dig,
+      note: `Heavy readings in ${host.name} — scan the planets for xenocryst or darkmatter.`,
+      priority: stage === 'shards' ? 75 : 30 };
+  }
+
+  // 4. Nothing arc-critical here, but there is unlogged sky nearby.
+  const uncharted = stars.filter(
+    s => !s.explored && Math.hypot(s.x - aperture.x, s.y - aperture.y) < FRONTIER_RADIUS,
+  ).length;
+  if (uncharted > 0) {
+    return { ...base, purpose: 'frontier', badge: PURPOSE_BADGE.frontier,
+      note: `${uncharted} uncharted system${uncharted === 1 ? '' : 's'} within a short burn.`,
+      priority: stage === 'signal' ? 70 : 20 };
+  }
+
+  return { ...base, note: 'Charted, quiet, nothing outstanding.' };
+}
+
+/** Guidance for every known exit, best-first. */
+export function rankedExits(
+  exits: Aperture[],
+  input: ExitGuidanceInput,
+): { aperture: Aperture; guidance: ExitGuidance }[] {
+  return exits
+    .map(a => ({ aperture: a, guidance: exitGuidance(a, input) }))
+    .sort((x, y) => y.guidance.priority - x.guidance.priority);
+}
