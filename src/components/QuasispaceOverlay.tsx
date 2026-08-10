@@ -78,8 +78,27 @@ export default function QuasispaceOverlay() {
   const exits = useMemo(() => knownExits(apertures, stars), [apertures, stars]);
   const currentAperture = activeApertureId ? apertures.find(a => a.id === activeApertureId) ?? null : null;
 
+  const stage = deriveStage(state.quest, {
+    signalRevealed: state.objective.revealed,
+    signalConfronted: state.quest.stage === 'done',
+  });
+  const stageInfo = QUEST_STAGES[stage];
+
+  const ranked = useMemo(
+    () => rankedExits(exits, {
+      stage,
+      echoFactionIds: state.quest.echoFactionIds,
+      sourceStarId: state.objective.revealed ? state.objective.targetStarId : null,
+      stars,
+      factions,
+    }),
+    [exits, stage, state.quest.echoFactionIds, state.objective.revealed, state.objective.targetStarId, stars, factions],
+  );
+  const bestExit = ranked[0]?.guidance.priority ? ranked[0] : null;
+
   const fuelNeeded = Math.max(0, Math.floor(maxFuel - player.fuel));
   const hullNeeded = Math.max(0, Math.floor(maxHull - player.hull));
+
 
   const priceFor = (id: string) => {
     if (id === 'isotope') return fuelNeeded > 0 ? `${Math.min(fuelNeeded * TENDER_FUEL_RATE, player.credits)} CR for up to ${fuelNeeded}` : 'tank full';
