@@ -8,10 +8,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useGame } from '../game/GameContext';
 import {
   TENDER_CHART_COST, TENDER_CHART_STARS, TENDER_FUEL_RATE, TENDER_HULL_RATE,
-  TENDER_SERVICES, knownExits,
+  TENDER_SERVICES, knownExits, rankedExits, ExitPurpose,
 } from '../game/quasispace';
+import { QUEST_STAGES, deriveStage } from '../game/quest';
 import { getModuleEffect } from '../game/crew';
 import { QUASI_TRANSIT_TICKS } from '../game/state';
+
+const PURPOSE_COLOR: Record<ExitPurpose, string> = {
+  source: 'text-accent',
+  echo: 'text-primary',
+  dig: 'text-[hsl(45_70%_60%)]',
+  frontier: 'text-foreground/60',
+  none: 'text-foreground/30',
+};
+
 
 /** Slow, wide standing wave — the floor you are parked on. */
 function CarrierFloor() {
