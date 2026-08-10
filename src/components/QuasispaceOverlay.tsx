@@ -8,10 +8,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useGame } from '../game/GameContext';
 import {
   TENDER_CHART_COST, TENDER_CHART_STARS, TENDER_FUEL_RATE, TENDER_HULL_RATE,
-  TENDER_SERVICES, knownExits,
+  TENDER_SERVICES, knownExits, rankedExits, ExitPurpose,
 } from '../game/quasispace';
+import { QUEST_STAGES, deriveStage } from '../game/quest';
 import { getModuleEffect } from '../game/crew';
 import { QUASI_TRANSIT_TICKS } from '../game/state';
+
+const PURPOSE_COLOR: Record<ExitPurpose, string> = {
+  source: 'text-accent',
+  echo: 'text-primary',
+  dig: 'text-[hsl(45_70%_60%)]',
+  frontier: 'text-foreground/60',
+  none: 'text-foreground/30',
+};
+
 
 /** Slow, wide standing wave — the floor you are parked on. */
 function CarrierFloor() {
@@ -68,8 +78,27 @@ export default function QuasispaceOverlay() {
   const exits = useMemo(() => knownExits(apertures, stars), [apertures, stars]);
   const currentAperture = activeApertureId ? apertures.find(a => a.id === activeApertureId) ?? null : null;
 
+  const stage = deriveStage(state.quest, {
+    signalRevealed: state.objective.revealed,
+    signalConfronted: state.quest.stage === 'done',
+  });
+  const stageInfo = QUEST_STAGES[stage];
+
+  const ranked = useMemo(
+    () => rankedExits(exits, {
+      stage,
+      echoFactionIds: state.quest.echoFactionIds,
+      sourceStarId: state.objective.revealed ? state.objective.targetStarId : null,
+      stars,
+      factions,
+    }),
+    [exits, stage, state.quest.echoFactionIds, state.objective.revealed, state.objective.targetStarId, stars, factions],
+  );
+  const bestExit = ranked[0]?.guidance.priority ? ranked[0] : null;
+
   const fuelNeeded = Math.max(0, Math.floor(maxFuel - player.fuel));
   const hullNeeded = Math.max(0, Math.floor(maxHull - player.hull));
+
 
   const priceFor = (id: string) => {
     if (id === 'isotope') return fuelNeeded > 0 ? `${Math.min(fuelNeeded * TENDER_FUEL_RATE, player.credits)} CR for up to ${fuelNeeded}` : 'tank full';
@@ -100,6 +129,30 @@ export default function QuasispaceOverlay() {
           </p>
         </header>
 
+        {/* Why you came down here — current objective, restated for this layer. */}
+        <section className="hud-panel rounded-sm px-3 py-2 mb-4 border-accent/30">
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+            <p className="font-display text-[10px] tracking-widest text-accent">
+              CURRENT OBJECTIVE · {stageInfo.title.toUpperCase()}
+            </p>
+            {bestExit && (
+              <button
+                onClick={() => actions.surfaceAtAperture(bestExit.aperture.id)}
+                className="font-display text-[9px] tracking-widest px-2 py-0.5 border border-accent/50 text-accent hover:bg-accent/10 transition-colors"
+              >
+                SURFACE AT {bestExit.aperture.code} ▸
+              </button>
+            )}
+          </div>
+          <p className="font-mono text-[9px] text-foreground/50 mt-1 max-w-2xl leading-relaxed">{stageInfo.hint}</p>
+          {bestExit?.guidance.note && (
+            <p className="font-mono text-[9px] text-accent/70 mt-1">
+              Best exit: {bestExit.aperture.code} — {bestExit.guidance.note}
+            </p>
+          )}
+        </section>
+
+
         <div className="grid md:grid-cols-2 gap-4 flex-1 min-h-0">
           {/* Exits */}
           <section className="hud-panel rounded-sm p-3">
@@ -112,15 +165,20 @@ export default function QuasispaceOverlay() {
                   No charted host systems. Surface where you came in and go survey something.
                 </p>
               )}
-              {exits.map(a => {
+              {ranked.map(({ aperture: a, guidance }) => {
                 const host = stars.find(s => s.id === a.nearStarId);
                 const faction = host?.factionId ? factions.find(f => f.id === host.factionId) : null;
                 const isEntry = a.id === activeApertureId;
+                const isBest = bestExit?.aperture.id === a.id;
                 return (
                   <button
                     key={a.id}
                     onClick={() => actions.surfaceAtAperture(a.id)}
-                    className="w-full text-left border border-primary/20 hover:border-primary/60 hover:bg-primary/5 transition-colors px-2 py-1.5"
+                    className={`w-full text-left border transition-colors px-2 py-1.5 ${
+                      isBest
+                        ? 'border-accent/60 bg-accent/5 hover:bg-accent/10'
+                        : 'border-primary/20 hover:border-primary/60 hover:bg-primary/5'
+                    }`}
                   >
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-[10px] tracking-widest text-primary">
@@ -130,6 +188,14 @@ export default function QuasispaceOverlay() {
                         {host?.name ?? 'uncharted'}
                       </span>
                     </div>
+                    {guidance.badge && (
+                      <p className={`font-display text-[9px] tracking-widest mt-0.5 ${PURPOSE_COLOR[guidance.purpose]}`}>
+                        ▸ {guidance.badge}
+                      </p>
+                    )}
+                    {guidance.note && (
+                      <p className="font-mono text-[9px] text-foreground/45 leading-relaxed">{guidance.note}</p>
+                    )}
                     <p className="font-mono text-[9px] text-foreground/40">
                       {faction ? (
                         <span style={{ color: `hsl(${faction.color})` }}>{faction.name}</span>
@@ -141,6 +207,7 @@ export default function QuasispaceOverlay() {
                   </button>
                 );
               })}
+
             </div>
             <p className="font-mono text-[8px] text-muted-foreground/40 mt-2">
               Each crossing burns roughly {Math.round(QUASI_TRANSIT_TICKS / 60)}s of world time.
