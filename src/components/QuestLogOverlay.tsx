@@ -91,6 +91,17 @@ export default function QuestLogOverlay() {
     (q.stage === 'done' ? 1 : 0);
   const arcPct = Math.round((Math.min(stepsDone, stepsTotal) / stepsTotal) * 100);
 
+  // Quiet Side routes — which charted aperture serves the active stage.
+  const routes = rankedExits(knownExits(state.apertures, state.stars), {
+    stage: activeStage,
+    echoFactionIds: q.echoFactionIds,
+    sourceStarId: state.objective.revealed ? state.objective.targetStarId : null,
+    stars: state.stars,
+    factions: state.factions,
+  })
+    .filter(r => r.guidance.priority > 0)
+    .slice(0, 3);
+
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" onClick={actions.toggleQuestLog} />
