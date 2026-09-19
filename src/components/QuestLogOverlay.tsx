@@ -7,6 +7,15 @@ import { useState } from 'react';
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
 import { BeatKind, getBeat } from '../game/narrative';
+import { apertureCycle, knownExits, rankedExits, ExitPurpose } from '../game/quasispace';
+
+const PURPOSE_COLOR: Record<ExitPurpose, string> = {
+  source: 'text-accent',
+  echo: 'text-primary',
+  dig: 'text-[hsl(45_70%_60%)]',
+  frontier: 'text-foreground/60',
+  none: 'text-foreground/30',
+};
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
@@ -82,6 +91,17 @@ export default function QuestLogOverlay() {
     (q.stage === 'done' ? 1 : 0);
   const arcPct = Math.round((Math.min(stepsDone, stepsTotal) / stepsTotal) * 100);
 
+  // Quiet Side routes — which charted aperture serves the active stage.
+  const routes = rankedExits(knownExits(state.apertures, state.stars), {
+    stage: activeStage,
+    echoFactionIds: q.echoFactionIds,
+    sourceStarId: state.objective.revealed ? state.objective.targetStarId : null,
+    stars: state.stars,
+    factions: state.factions,
+  })
+    .filter(r => r.guidance.priority > 0)
+    .slice(0, 3);
+
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-auto">
       <div className="absolute inset-0 bg-background/85 backdrop-blur-sm" onClick={actions.toggleQuestLog} />
@@ -156,6 +176,54 @@ export default function QuestLogOverlay() {
             );
           })}
         </div>
+
+        {/* Quiet Side routes — apertures that shorten the current objective. */}
+        {routes.length > 0 && (
+          <div className="mt-5 pt-3 border-t border-foreground/10">
+            <p className="font-display text-[9px] tracking-[0.3em] text-primary/80 mb-2">
+              QUIET SIDE ROUTES <span className="font-mono text-foreground/40">{routes.length}</span>
+            </p>
+            <div className="space-y-1">
+              {routes.map(({ aperture, guidance }) => {
+                const host = state.stars.find(s => s.id === aperture.nearStarId);
+                const cyc = apertureCycle(aperture, state.tick);
+                return (
+                  <div key={aperture.id} className="px-2 py-1.5 border-l-2 border-primary/30">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-display text-[10px] tracking-widest text-primary">
+                        {aperture.code} <span className="font-mono text-foreground/50">· {host?.name ?? 'uncharted'}</span>
+                      </span>
+                      <span className="font-mono text-[8px] text-foreground/45">
+                        {cyc.open
+                          ? `open · shuts in ${Math.ceil(cyc.ticksToFlip / 60)}s`
+                          : `shut · opens in ${Math.ceil(cyc.ticksToFlip / 60)}s`}
+                      </span>
+                    </div>
+                    {guidance.badge && (
+                      <p className={`font-display text-[8px] tracking-widest mt-0.5 ${PURPOSE_COLOR[guidance.purpose]}`}>
+                        ▸ {guidance.badge}
+                      </p>
+                    )}
+                    {guidance.note && (
+                      <p className="font-mono text-[9px] text-foreground/50 leading-relaxed">{guidance.note}</p>
+                    )}
+                    {host && (
+                      <button
+                        onClick={() => { actions.plotCourse(host.id); actions.toggleQuestLog(); }}
+                        className="mt-1 font-mono text-[8px] tracking-widest text-primary border border-primary/40 hover:bg-primary/10 px-2 py-0.5"
+                      >
+                        ▸ PLOT COURSE TO {aperture.code} HOST
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 font-mono text-[8px] text-muted-foreground/40">
+              Fly into an open aperture and press [X] to drop through — surfacing burns time, not isotope.
+            </p>
+          </div>
+        )}
 
         {/* Transmission archive — every story beat already performed, replayable. */}
         {archive.length > 0 && (
