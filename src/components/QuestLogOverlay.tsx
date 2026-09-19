@@ -7,6 +7,15 @@ import { useState } from 'react';
 import { useGame } from '../game/GameContext';
 import { QUEST_STAGES, QuestStageId, deriveStage } from '../game/quest';
 import { BeatKind, getBeat } from '../game/narrative';
+import { apertureCycle, knownExits, rankedExits, ExitPurpose } from '../game/quasispace';
+
+const PURPOSE_COLOR: Record<ExitPurpose, string> = {
+  source: 'text-accent',
+  echo: 'text-primary',
+  dig: 'text-[hsl(45_70%_60%)]',
+  frontier: 'text-foreground/60',
+  none: 'text-foreground/30',
+};
 
 const STAGE_ORDER: QuestStageId[] = ['signal', 'echoes', 'shards', 'confront', 'done'];
 
