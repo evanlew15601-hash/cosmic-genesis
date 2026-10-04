@@ -71,22 +71,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     newGame,
   } = useGameState();
 
-  // Dev-only debug bridge: lets automated playtests drive the game directly.
-  if (import.meta.env.DEV && typeof window !== 'undefined') {
-    (window as unknown as Record<string, unknown>).__game = {
-      state,
-      actions: {
-        setPhase, selectStar, plotCourse, cancelAutopilot,
-        dockAtNearestStar, refuelAtStar, repairAtStar, undockFromStar,
-        resolveEncounterChoice, sendDistressBeacon, scavengeDebris,
-        openPlanetScanner, closePlanetScanner, scanPlanet, minePlanet,
-        sellCargo, sellAllCargo, hireCrew, buyModule, acceptJob, abandonJob,
-        startMelee, endMelee, startConversation, chooseConversation, endConversation,
-        toggleQuestLog, toggleCodex, advanceNarrative, replayBeat,
-        enterAperture, surfaceAtAperture, useTenderService, newGame,
-      },
-    };
-  }
 
   return (
     <GameContext.Provider value={{
